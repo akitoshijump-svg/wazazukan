@@ -208,7 +208,7 @@ details summary{cursor:pointer;font-weight:800;min-height:44px;display:flex;alig
  <div class="grid" id="nextGrid"></div>
  <h2>さいきん できたこと</h2>
  <div class="list" id="recent"></div>
- <h2>けいとうごとの あつまりぐあい</h2>
+ <h2>レベルごとの あつまりぐあい</h2>
  <div class="fam" id="famBars"></div>
  <p class="note" id="tokui"></p>
 </section>
@@ -319,6 +319,7 @@ details summary{cursor:pointer;font-weight:800;min-height:44px;display:flex;alig
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const BASE = JSON.parse($('baseData').textContent);
+const LVCOL = ['#8bb84a', '#3fae6a', '#12a99a', '#2f8bff', '#5a6cf0', '#8a5cf6', '#c86ad0', '#f0436a', '#ff7a2f'];
 const FAMS = [[1,'1重系','#ff7a2f'],[2,'2重系','#2f8bff'],[3,'3重系','#12a99a'],[4,'4重系','#8a5cf6'],[5,'5重系','#f0436a'],[9,'その他','#c86ad0']];
 const famName = g => (FAMS.find(f => f[0] === g) || FAMS[5])[1];
 const famCol = g => (FAMS.find(f => f[0] === g) || FAMS[5])[2];
@@ -428,19 +429,21 @@ function calc(p) {
  const T = techs(), fam = {};
  let pts = 0, got = 0, any = 0, top = null;
  FAMS.forEach(f => fam[f[0]] = {pts:0, got:0, all:0});
+ const lvs = {};
  T.forEach(t => {
   const r = p.rec[t.id] || {}, f = fam[t.g] || fam[9];
   f.all++;
+  const lk = Math.max(0, Math.floor(Number(t.l) || 0)), lb = lvs[lk] || (lvs[lk] = {got:0, all:0}); lb.all++;
   let tp = 0; MARKS.forEach(m => { if (r[m.k]) tp += mPt(t.l, m.k); });
   pts += tp; f.pts += tp;
-  if (r[1]) { got++; f.got++; if (top === null || t.l > top) top = t.l; }
+  if (r[1]) { got++; f.got++; lb.got++; if (top === null || t.l > top) top = t.l; }
   if (r[3]) any++;
  });
  pts += p.carry | 0;
  let st = 0; STAGES.forEach((s, i) => { if (pts >= s.p) st = i; });
  if ((p.best | 0) > st) st = p.best | 0; else p.best = st;
  let tokui = null, best = 0; FAMS.forEach(f => { if (fam[f[0]].pts > best) { best = fam[f[0]].pts; tokui = f[0]; } });
- return {pts, got, any, top, st, fam, tokui, total:T.length};
+ return {pts, got, any, top, st, fam, lvs, tokui, total:T.length};
 }
 function migrate(x) { if (x.sv === 2) return; const keep = S; S = x; x.players.forEach(p => { p.carry = 0; }); x.players.forEach(p => { const o = oldPts(p), n = calc(p).pts; if (o > n) p.carry = o - n; }); x.sv = 2; S = keep; }
 
@@ -546,7 +549,7 @@ function drawHome(c) {
  $('nextGrid').innerHTML = yet.slice(0, 6).map(t => card(t, p)).join('') || '<p>ぜんぶ いつでも跳べる！ すごい！</p>';
  const e = entries(p).slice(0, 6);
  $('recent').innerHTML = e.length ? e.map(row).join('') : '<p class="note">まだ記録がありません。「わざ」から、できた技をタップしてね。</p>';
- $('famBars').innerHTML = FAMS.filter(f => c.fam[f[0]].all).map(f => { const x = c.fam[f[0]]; return `<div class="famrow"><span style="color:${f[2]}">${f[1]}</span><span class="bar"><i style="width:${x.got / x.all * 100}%;background:${f[2]}"></i></span><span>${x.got}/${x.all}</span></div>`; }).join('');
+ $('famBars').innerHTML = Object.keys(c.lvs).map(Number).sort((a, b) => a - b).map(k => { const x = c.lvs[k], col = LVCOL[Math.min(k, LVCOL.length - 1)]; return `<div class="famrow"><span style="color:${col}">レベル${k}</span><span class="bar"><i style="width:${x.got / x.all * 100}%;background:${col}"></i></span><span>${x.got}/${x.all}</span></div>`; }).join('');
  const un = unsent(p).length;
  $('remind').hidden = FILEV || un < 10;
  $('remind').textContent = `まだスプレッドシートに送っていない記録が ${un}件あります。スプレッドシートにも「せってい」から送っておくと、あとから見返せるよ。`;
