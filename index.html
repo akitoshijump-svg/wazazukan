@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>なわとび わざずかん（ファイル版）</title>
+<meta name="claude:search" content="なわとびの技を198こ集めた技図鑑アプリ。できた技にチェックをつけるとポイントがたまり、相棒のキャラクターが7段階に進化する。はじめて跳べた日などの記録が日付つきで残り、月ごとの成長グラフや新しい技の登録、Googleスプレッドシートへの書き出しもできる。図鑑集めや育成ゲームのような、子ども向けの明るい画面。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fffdf6,#15122a);--ink:light-dark(#2a1a0c,#fff8ee);--sub:light-dark(#6b5a48,#c9bfe0);
+--hero:light-dark(#ffd84d,#2b2350);--card:light-dark(#ffffff,#221d3d);--line:light-dark(#efe3c8,#3a3262);
+--red:#ff5a36;--sky:#2f9bff;--soft:light-dark(#fff1c2,#312a58)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Yu Gothic",system-ui,sans-serif;overflow-x:clip;padding-bottom:86px}
+h1,h2,h3{line-height:1.15;margin:0}
+h2{font-size:24px;font-weight:800;margin:26px 0 10px}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;border:2px solid var(--ink);background:var(--card);border-radius:14px;padding:9px 16px;min-height:44px;font-weight:700}
+button.main{background:var(--red);border-color:var(--red);color:#fff}
+button.blue{background:var(--sky);border-color:var(--sky);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+input,select{border:2px solid var(--line);background:var(--card);border-radius:12px;padding:9px 12px;min-height:44px;width:100%}
+label{display:block;font-weight:700;font-size:14px;color:var(--sub);margin:10px 0 4px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 16px}
+.note{font-size:13px;color:var(--sub)}
+.msg{font-size:14px;font-weight:700;min-height:1.4em;margin:6px 0}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.top{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 16px;max-width:1100px;margin:0 auto}
+.top h1{font-size:22px;font-weight:800;letter-spacing:.02em}
+.top select{width:auto;max-width:48vw;font-weight:700}
+.hero{background:var(--hero)}
+.heroin{max-width:1100px;margin:0 auto;padding:10px 16px 22px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;align-items:center}
+[hidden]{display:none!important}
+@media(max-width:700px){.heroin{grid-template-columns:minmax(0,1fr)}}
+.buddy{width:100%;max-width:400px;margin:0 auto;display:block;aspect-ratio:1}
+.bname{font-size:clamp(32px,7vw,48px);font-weight:800;line-height:1.05}
+.stage{font-weight:800;font-size:18px;margin:4px 0 10px}
+.bar{height:22px;border-radius:11px;background:light-dark(#fff6d6,#1b1636);border:2px solid var(--ink);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--red);border-radius:9px;transition:width .6s}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.stats div{background:var(--card);border-radius:14px;padding:8px 10px}
+.stats b{display:block;font-size:28px;font-weight:800;line-height:1.1}
+.stats span{font-size:13px;color:var(--sub)}
+.tabs{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--card);border-top:2px solid var(--line);z-index:5;padding-bottom:env(safe-area-inset-bottom)}
+.tabs button{border:0;border-radius:0;background:none;min-height:62px;font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--sub)}
+.tabs button[aria-current=page]{color:var(--red)}
+.tabs svg{width:26px;height:26px}
+section[data-tab]{display:none}section[data-tab].on{display:block}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:none}
+.chips button{flex:none;border-radius:999px;min-height:40px;padding:6px 14px;font-size:15px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.filters{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:8px}
+@media(max-width:600px){.filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.filters .q{grid-column:1/-1}}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
+.wz{text-align:left;border:2px solid var(--line);border-radius:16px;padding:10px 12px;background:var(--card);display:flex;flex-direction:column;gap:6px;min-height:96px;font-weight:700}
+.wz .nm{font-size:17px;line-height:1.25;overflow-wrap:anywhere}
+.wz .lv{font-size:12px;font-weight:800;padding:1px 8px;border-radius:999px;color:#fff;align-self:flex-start}
+.wz.got{border-color:currentColor}
+.dots{display:flex;gap:4px;margin-top:auto}
+.dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--line);display:block}
+.dots i.on{border-color:transparent}
+.dots i.bn{border-radius:4px}
+.fam{display:grid;gap:8px}
+.famrow{display:grid;grid-template-columns:5.5em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-weight:700}
+.famrow .bar{height:16px;border-width:0;background:var(--soft)}
+.list{display:grid;gap:8px}
+.item{display:flex;gap:10px;align-items:center;background:var(--card);border-radius:14px;padding:10px 12px;border:2px solid var(--line)}
+.item .d{font-size:13px;color:var(--sub);flex:none;width:5.6em}
+.item .t{flex:1;font-weight:700;overflow-wrap:anywhere}
+.item .k{font-size:12px;font-weight:800;border-radius:999px;padding:2px 8px;background:var(--soft);flex:none}
+.tag{font-size:11px;color:var(--sub);flex:none}
+.mon{display:grid;gap:6px}
+.mon div{display:grid;grid-template-columns:5em minmax(0,1fr) 2.5em;gap:8px;align-items:center;font-size:14px;font-weight:700}
+.mon span.b{display:block;height:18px;border-radius:9px;background:var(--sky)}
+.panel{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:14px 16px;margin-top:12px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+@media(max-width:600px){.two{grid-template-columns:minmax(0,1fr)}}
+.modal{position:fixed;inset:0;background:rgba(20,12,40,.55);display:flex;align-items:flex-end;justify-content:center;z-index:20;padding:12px}
+.modal[hidden]{display:none}
+.sheet{background:var(--bg);border-radius:22px;width:100%;max-width:560px;max-height:92vh;overflow:auto;padding:18px 18px 20px}
+@media(min-width:700px){.modal{align-items:center}}
+.marks{display:grid;gap:8px;margin-top:12px}
+.mk{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;border:2px solid var(--line);border-radius:14px;padding:8px 10px}
+.mk.on{border-color:var(--red);background:light-dark(#fff0ea,#3a2140)}
+.mk b{display:block}
+.mk small{color:var(--sub);font-size:13px}
+.boom{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--hero);text-align:center;padding:20px}
+.boom[hidden]{display:none}
+.boom h3{font-size:clamp(34px,9vw,56px);font-weight:800}
+.boom svg{width:min(70vw,340px);height:auto}
+.pop{animation:pop .7s ease-out}
+@keyframes pop{0%{transform:scale(.3) rotate(-20deg)}70%{transform:scale(1.12)}100%{transform:scale(1)}}
+.hop{animation:hop 1.6s ease-in-out infinite;transform-origin:50% 90%}
+@keyframes hop{0%,100%{transform:translateY(0)}45%{transform:translateY(-14px)}55%{transform:translateY(-14px)}}
+.spin{animation:spin 6s linear infinite;transform-origin:120px 125px}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.hop,.spin,.pop{animation:none}.bar i{transition:none}}
+.toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:14px;font-weight:700;z-index:25;max-width:90vw}
+.toast[hidden]{display:none}
+.rec3{display:grid;gap:8px;margin-top:8px}
+.gate{position:fixed;inset:0;z-index:40;background:var(--hero);overflow:auto;padding:16px}
+.gatein{max-width:460px;margin:0 auto;display:grid;gap:10px}
+body.locked .hero,body.locked main,body.locked .tabs{display:none}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-top:8px}
+.gal div{background:var(--soft);border-radius:12px;padding:4px;text-align:center;font-size:11px;font-weight:700;line-height:1.25}
+.gal svg{width:100%;aspect-ratio:1;display:block}
+.gal .now{outline:3px solid var(--red)}
+details summary{cursor:pointer;font-weight:800;min-height:44px;display:flex;align-items:center}
+</style>
+</head>
+<body class="locked">
+<div id="gate" class="gate">
+ <div class="gatein">
+  <svg class="buddy" id="gateSvg" viewBox="0 0 240 240" aria-hidden="true" style="max-width:220px"></svg>
+  <h1 style="font-size:clamp(30px,8vw,44px);font-weight:800;text-align:center">なわとび わざずかん</h1>
+  <form id="gForm" class="panel" autocomplete="off">
+   <div id="gStep1">
+    <label for="gName">なまえ</label>
+    <input id="gName" maxlength="20" autocomplete="off" autocapitalize="off">
+    <label for="gPin">パス（4けたの数字）</label>
+    <input id="gPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
+   </div>
+   <div id="gStep2" hidden>
+    <p id="gHello" style="margin:6px 0;font-weight:700"></p>
+    <label for="gPin2">もう一度 パスを入れてね</label>
+    <input id="gPin2" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
+   </div>
+   <div class="row" style="margin-top:14px">
+    <button id="gGo" class="main" type="submit">はいる</button>
+    <button id="gBack" type="button" hidden>もどる</button>
+   </div>
+   <p class="msg" id="gMsg" role="status"></p>
+  </form>
+  <details class="panel" id="tDet">
+   <summary>先生メニュー</summary>
+   <div id="tLock">
+    <p class="note" id="tHint"></p>
+    <label for="tPin">先生パス（4〜8けたの数字）</label>
+    <input id="tPin" type="password" inputmode="numeric" maxlength="8" autocomplete="off">
+    <div id="tPin2Box" hidden><label for="tPin2">もう一度 先生パス</label><input id="tPin2" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></div>
+    <div class="row" style="margin-top:10px"><button id="tGo" class="blue" type="button">ひらく</button></div>
+    <p class="msg" id="tMsg"></p>
+   </div>
+   <div id="tPanel" hidden>
+    <p class="note">この端末で使っている人です。パスを忘れた人は「パスをリセット」すると、次に入るときに新しいパスを決められます。</p>
+    <div class="list" id="tList"></div>
+    <div class="two" style="margin-top:10px"><div><label for="tNew">先生が登録する（なまえ）</label><input id="tNew" maxlength="20" autocomplete="off"></div><div style="align-self:end"><button id="tAdd" type="button">登録</button></div></div>
+    <label class="row" style="margin-top:10px;color:var(--ink)"><input id="tReg" type="checkbox" style="width:24px;min-height:24px"> 新しい人は 先生だけが登録できるようにする</label>
+    <div id="tCf" hidden class="panel" style="margin-top:8px"><p id="tCfTxt" style="margin:0 0 8px"></p><div class="row"><button id="tCfGo" class="main" type="button">はい</button><button id="tCfNo" type="button">やめる</button></div></div>
+    <p class="msg" id="tMsg2"></p>
+    <h3 style="font-size:18px;margin-top:14px">新しい技を登録する</h3>
+    <p class="note">登録した技は、この端末のみんなの図鑑に入ります。</p>
+    <div class="two">
+     <div><label for="nName">技の名前</label><input id="nName" maxlength="40" autocomplete="off" placeholder="例: EBTJ O O"></div>
+     <div><label for="nFam">けいとう</label><select id="nFam"></select></div>
+     <div><label for="nLv">レベル</label><select id="nLv"></select></div>
+     <div><label for="nMemo">メモ（なくてもよい）</label><input id="nMemo" maxlength="60" autocomplete="off"></div>
+    </div>
+    <div class="row" style="margin-top:10px"><button id="nAdd" class="main" type="button">図鑑にくわえる</button></div>
+    <p class="msg" id="nMsg"></p>
+    <div class="list" id="custList"></div>
+    <h3 style="font-size:18px;margin-top:14px">バックアップ</h3>
+    <p class="note">念のため、ときどき記録をファイルに保存しておくと安心です。ファイルから読みこむと、いまの記録と入れかわります。</p>
+    <div class="row" style="margin-top:8px">
+     <button id="bkSave" type="button">ファイルに保存</button>
+     <label class="row" style="margin:0"><span class="note" style="font-weight:700">ファイルから読みこむ</span><input id="bkLoad" type="file" accept=".json,application/json" style="width:auto;min-height:0;border:0;padding:0"></label>
+    </div>
+    <p class="msg" id="bkMsg"></p>
+    <div id="bkCf" hidden class="panel" style="margin-top:6px"><p id="bkCfTxt" style="margin:0 0 8px"></p><div class="row"><button id="bkGo" class="main" type="button">読みこむ</button><button id="bkNo" type="button">やめる</button></div></div>
+    <div class="row" style="margin-top:12px"><button id="tClose" type="button">先生メニューをとじる</button></div>
+   </div>
+  </details>
+  <p class="note" style="text-align:center" id="modeNote"></p>
+ </div>
+</div>
+<div class="hero">
+ <header class="top">
+  <h1>なわとび わざずかん</h1>
+  <div class="row" style="gap:8px;flex-wrap:nowrap"><span id="meName" style="font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span><button id="logout" class="main">おわる</button></div>
+ </header>
+ <div class="heroin" id="heroin">
+  <svg class="buddy" id="buddy" viewBox="0 0 240 240" role="img" aria-label="あいぼう"></svg>
+  <div>
+   <div class="bname" id="bname">ころまる</div>
+   <div class="stage" id="bstage">しんか 1 / 7</div>
+   <div class="bar" aria-hidden="true"><i id="bbar" style="width:0%"></i></div>
+   <p class="note" id="bnext" style="margin:6px 0 0">つぎの しんかまで あと 10 ポイント</p>
+   <div class="stats">
+    <div><b id="sGot">0</b><span>できた技</span></div>
+    <div><b id="sAll">0</b><span>いつでも跳べる</span></div>
+    <div><b id="sPts">0</b><span>ポイント</span></div>
+   </div>
+  </div>
+ </div>
+</div>
+
+<main class="wrap">
+<section data-tab="home" class="on">
+ <details class="panel" id="galDet" style="margin-top:16px"><summary id="galSum">あいぼう図鑑</summary><p class="note" id="galNote"></p><div class="gal" id="gal"></div></details>
+ <p class="panel" id="remind" hidden style="font-weight:700"></p>
+ <h2>つぎに ちょうせん</h2>
+ <p class="note" id="nextNote">まだの技のうち、レベルのひくい順です。</p>
+ <div class="grid" id="nextGrid"></div>
+ <h2>さいきん できたこと</h2>
+ <div class="list" id="recent"></div>
+ <h2>けいとうごとの あつまりぐあい</h2>
+ <div class="fam" id="famBars"></div>
+ <p class="note" id="tokui"></p>
+</section>
+
+<section data-tab="waza">
+ <h2>技をさがす</h2>
+ <div class="chips" id="famChips"></div>
+ <div class="filters">
+  <input class="q" id="q" type="search" placeholder="技の名前でさがす（例: TJ）" aria-label="技の名前でさがす">
+  <select id="fLv" aria-label="レベル"></select>
+  <select id="fSt" aria-label="ようす">
+   <option value="">ぜんぶ</option><option value="yet">まだ</option><option value="got">できた</option><option value="any">いつでもまで</option>
+  </select>
+ </div>
+ <p class="note" id="cnt"></p>
+ <div class="grid" id="wazaGrid"></div>
+</section>
+
+<section data-tab="log">
+ <h2>せいちょうの きろく</h2>
+ <div class="panel">
+  <h3 style="font-size:18px">月ごとの「はじめて跳べた」技の数</h3>
+  <div class="mon" id="mon" style="margin-top:10px"></div>
+ </div>
+ <div class="row" style="margin-top:14px;justify-content:space-between">
+  <h3 style="font-size:18px">ぜんぶの記録</h3>
+  <button id="copyTsv">表にコピー</button>
+ </div>
+ <p class="msg" id="logMsg"></p>
+ <div class="list" id="logList"></div>
+</section>
+
+<section data-tab="set">
+ <h2>せってい</h2>
+ <div class="panel">
+  <h3 style="font-size:18px">じぶんと あいぼう</h3>
+  <div class="two">
+   <div><label for="pName">なまえ（はいるときに使う）</label><input id="pName" maxlength="20" autocomplete="off"></div>
+   <div><label for="pBuddy">あいぼうの なまえ（空ならしんかの名前）</label><input id="pBuddy" maxlength="12" autocomplete="off"></div>
+  </div>
+  <div class="row" style="margin-top:12px"><button id="pSave" class="main">保存</button></div>
+  <p class="msg" id="pMsg"></p>
+  <details><summary>パスを変える</summary>
+   <div class="two">
+    <div><label for="pPinA">新しいパス（4けた）</label><input id="pPinA" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></div>
+    <div><label for="pPinB">もう一度</label><input id="pPinB" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></div>
+   </div>
+   <div class="row" style="margin-top:10px"><button id="pPinGo">パスを変える</button></div>
+   <p class="msg" id="pPinMsg"></p>
+  </details>
+ </div>
+
+ <p class="panel note" id="fileNote" hidden>このファイル版では、記録は この端末の中だけに保存されます。スプレッドシートには送れないので、「きろく」の「表にコピー」で貼りつけてください。先生メニューから ときどきファイルに保存しておくと安心です。</p>
+ <div class="panel" id="shPanel">
+  <h3 style="font-size:18px">Google スプレッドシートに記録する</h3>
+  <p class="note">まだ送っていない記録を、えらんだスプレッドシートの最後に1行ずつ足します。送るのは、日付・なまえ・技・けいとう・レベル・できたこと・ポイント・あいぼうの段階・送った日時です。</p>
+  <label for="shId">ほかのスプレッドシートのリンク（空なら わざずかん記録）</label>
+  <input id="shId" autocomplete="off" spellcheck="false" placeholder="https://docs.google.com/spreadsheets/d/…">
+  <label for="shTab">タブの名前（空なら いちばん左のタブ）</label>
+  <input id="shTab" autocomplete="off" spellcheck="false" maxlength="60" placeholder="例: わざ記録">
+  <div class="row" style="margin-top:12px">
+   <button id="shSend" class="blue">まだの記録を送る</button>
+   <button id="shHead">見出しの行を送る</button>
+  </div>
+  <p class="msg" id="shMsg"></p>
+  <div id="shCf" hidden class="panel" style="margin-top:6px"><p id="shCfTxt" style="margin:0 0 8px"></p><div class="row"><button id="shGo" class="main">これで送る</button><button id="shNo">やめる</button></div></div>
+  <p class="note">送ったあとに この画面でチェックを消しても、スプレッドシートの行は消えません。送るときに、Google スプレッドシートを使う許可を求められることがあります。</p>
+ </div>
+
+ <div class="panel">
+  <h3 style="font-size:18px">しんかの きまり</h3>
+  <div id="rules"></div>
+ </div>
+</section>
+</main>
+
+<nav class="tabs" aria-label="ページ">
+ <button data-go="home" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="13" r="7"/><path d="M9 12h.01M15 12h.01M9.5 15.5q2.5 2 5 0M7 7q5-6 10 0"/></svg>あいぼう</button>
+ <button data-go="waza"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>わざ</button>
+ <button data-go="log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 20V10M10 20V5M15 20v-7M20 20V8"/></svg>きろく</button>
+ <button data-go="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>せってい</button>
+</nav>
+
+<div class="modal" id="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="dName">
+ <div class="sheet">
+  <div class="row" style="justify-content:space-between;align-items:flex-start">
+   <div><h3 id="dName" style="font-size:26px;font-weight:800;overflow-wrap:anywhere"></h3><p class="note" id="dInfo" style="margin:4px 0 0"></p></div>
+   <button id="dClose" aria-label="とじる">とじる</button>
+  </div>
+  <label for="dDate">できた日</label>
+  <input id="dDate" type="date">
+  <div class="marks" id="dMarks"></div>
+  <p class="msg" id="dMsg"></p>
+ </div>
+</div>
+
+<div class="boom" id="boom" hidden role="dialog" aria-modal="true" aria-labelledby="boomT">
+ <p style="font-weight:800;font-size:20px;margin:0">おめでとう！</p>
+ <h3 id="boomT">しんかした！</h3>
+ <svg id="boomSvg" viewBox="0 0 240 240" class="pop" aria-hidden="true"></svg>
+ <p id="boomTxt" style="font-weight:700;font-size:18px"></p>
+ <button id="boomOk" class="main">やったね</button>
+</div>
+<div class="toast" id="toast" hidden></div>
+<script type="application/json" id="baseData">[["O",1,0],["C",1,0.5],["S",1,0],["トード",1,1],["クルーガ",1,1],["EB",1,1],["AS",1,2],["CL",1,2],["TS",1,2],["インバーストード",1,1],["EBトード",1,2],["EBインバーストード",1,2],["クロスクロス",1,1],["エレファントトード",1,2],["カブースクロス",1,2],["カブースオープン",1,2],["KNトード",1,2],["EM",1,2],["CN",1,2],["インバースクルーガ",1,1],["OO",2,1],["OC",2,1],["CO",2,1],["SC",2,1],["SO",2,1],["CC",2,1],["S トード",2,2],["S クルーガ",2,2],["S EB",2,2],["EB EB",2,2],["EB O",2,2],["クロスクロス2重",2,2],["S インバーストード",2,2],["S EBトード",2,3],["S EBインバーストード",2,3],["トード O",2,2],["クルーガ C",2,2],["トード トード",2,2],["EB C",2,2],["O TS",2,3],["TS TS",2,3],["TS O",2,3],["O CL",2,3],["CL CL",2,3],["CL O",2,3],["O AS",2,3],["AS AS",2,3],["AS O",2,3],["O トード",2,2],["O クルーガ",2,2],["EB トード",2,3],["EB クルーガ",2,3],["AS CL",2,4],["CL AS",2,4],["TS CL",2,4],["CL TS",2,4],["AS TS",2,4],["TS AS",2,4],["クルーガ O",2,2],["トード C",2,2],["S S O",3,2],["S S C",3,2],["S C C",3,2],["S O O",3,2],["S C O",3,2],["S O C",3,2],["O O O",3,2],["O C O",3,2],["C O O",3,2],["C C O",3,2],["C C C",3,2],["O O C",3,2],["O C C",3,2],["C O C",3,2],["O S O",3,2],["O S C",3,2],["C S O",3,2],["C S C",3,2],["S EB O",3,3],["TJ (S トード O)",3,3],["EK",3,3],["S EB EB",3,3],["S EB C",3,3],["インバースTJ",3,3],["EBTJ",3,4],["エレファントTJ",3,4],["インバースEBTJ",3,4],["KNTJ",3,4],["KNインバースTJ",3,4],["S O AS",3,4],["S O CL",3,4],["S O TS",3,4],["O O AS",3,4],["O O CL",3,4],["O O TS",3,4],["C O AS",3,4],["C O CL",3,4],["C O TS",3,4],["O TS O",3,4],["O TS TS",3,4],["O トード O",3,3],["O インバーストード O",3,3],["O エレファントトード O",3,4],["TS TS TS",3,4],["EB O AS",3,4],["EB トード O",3,4],["S O EM",3,4],["ジャーミー(S クルーガ C)",3,3],["S クルーガ O",3,3],["S トード C",3,3],["AS O O",3,4],["O AS O",3,4],["AS O TS",3,5],["AS O CL",3,5],["TS O O",3,4],["TS O AS",3,5],["TS O CL",3,5],["MicリリースO",3,4],["MicリリースC",3,4],["SOOO",4,3],["SCCC",4,3],["SCOO",4,3],["SOCO",4,3],["SSOO",4,3],["SSOC",4,3],["SCCO",4,3],["SCSO",4,3],["OOOO",4,3],["OCOC",4,3],["CCCC",4,3],["TJ O",4,4],["EBTJ O",4,5],["S EB O O",4,4],["S EB EB O",4,4],["S トード トード O",4,4],["S O O AS",4,5],["S O O CL",4,5],["S O O TS",4,5],["O O O AS",4,5],["S EB O AS",4,5],["S EB O CL",4,5],["S EB O TS",4,5],["EBTJ AS",4,6],["EBTJ CL",4,6],["EBTJ TS",4,6],["S トード クルーガ C",4,5],["S C O CL",4,5],["TS O O O",4,5],["S O AS O",4,5],["O インバーストード O C",4,4],["O C O TS",4,5],["O S S O",4,3],["O トード O O",4,4],["インバースEBTJ AS",4,6],["インバースEBTJ CL",4,6],["インバースEBTJ TS",4,6],["S O AS CL",4,6],["S O TS AS",4,6],["S クルーガ O CL",4,5],["TJ AS",4,5],["TJ CL",4,5],["TJ TS",4,5],["インバースTJ AS",4,5],["インバースTJ CL",4,5],["インバースTJ TS",4,5],["KNTJ AS",4,6],["KNTJ CL",4,6],["KNTJ TS",4,6],["インバースKNTJ AS",4,6],["インバースKNTJ CL",4,6],["インバースKNTJ TS",4,6],["S O CL O",4,5],["S O TS O",4,5],["O AS O O",4,5],["O CL O O",4,5],["O TS O O",4,5],["ハミングバード",4,5],["O TS O CL",4,6],["SCCCC",5,4],["SOOOO",5,4],["SCOOO",5,4],["SOCOO",5,4],["OOOOO",5,4],["S O O O CL（AS,TS）",5,6],["S EB O O CL（AS,TS）",5,6],["EBTJ O CL（AS,TS）",5,7],["inEBTJ O CL（AS,TS）",5,7],["KNTJ O CL（AS,TS）",5,7],["inKNTJ O CL（AS,TS）",5,7],["S O CL O O",5,6],["S O AS O O",5,6],["S O TS O O",5,6],["S O CL O CL（AS,TS）",5,7],["S O AS O CL（AS,TS）",5,7],["S O TS O CL（AS,TS）",5,7],["S O O AS CL",5,7],["S EB EBトード O CL(AS,TS)",5,7],["O C O C O",5,4]]</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const BASE = JSON.parse($('baseData').textContent);
+const FAMS = [[1,'1重系','#ff7a2f'],[2,'2重系','#2f8bff'],[3,'3重系','#12a99a'],[4,'4重系','#8a5cf6'],[5,'5重系','#f0436a'],[9,'その他','#c86ad0']];
+const famName = g => (FAMS.find(f => f[0] === g) || FAMS[5])[1];
+const famCol = g => (FAMS.find(f => f[0] === g) || FAMS[5])[2];
+const MARKS = [
+ {k:1, t:'はじめて跳べた', s:'はじめて'},
+ {k:2, t:'3回に1回くらい跳べる', s:'3回に1回'},
+ {k:3, t:'いつでも跳べる（3回連続）', s:'いつでも'},
+ {k:4, t:'左右反対でも跳べる', s:'左右反対', bonus:1},
+ {k:5, t:'うしろでも跳べる', s:'うしろ', bonus:1}];
+const FORMS = [
+ {n:'ころまる', t:'ねむっている なわのたま'},
+ {n:'ぴょこまる', t:'目をさまして ぴょこっと立った'},
+ {n:'はねまる', t:'なわを持って 跳びはじめた'},
+ {n:'くるまる', t:'なわが2回 まわるようになった'},
+ {n:'つむじまる', t:'まわりに なわの風が ふきはじめた'},
+ {n:'そらまる', t:'なわのつばさで 空へ'},
+ {n:'きわめまる', t:'技をきわめる 王者'}];
+const PRE = ['', 'げんき', 'ぽかぽか', 'しましま', 'ふわふわ', 'わくわく', 'ぴかぴか', 'きらきら', 'はやて', 'ひかり', 'きわみ'];
+const ADD = ['', 'ほっぺが赤くなった', 'おなかに しましま', 'はちまきをしめた', 'キラキラが1つ', 'マフラーをまいた', 'しっぽが生えた', 'キラキラが3つに', 'からだが光りはじめた', 'むねに星のマーク', '小さな王冠'];
+const PTS = [0,2,4,7,12,18,25,34,43,54,66,79,94,109,125,143,162,181,202,224,247,271,296,322,349,377,407,437,468,500,534,568,603,640,677,715,755,795,836,879,922,966,1012,1058,1105,1153,1202,1253,1304,1356,1409,1463,1518,1574,1631,1689,1747,1807,1868,1929,1992,2056,2120,2186,2252,2319,2388,2457,2527,2598,2670,2743,2817,2892,2967,3044,3122,3200];
+const STAGES = PTS.map((p, i) => {
+ if (i === 77) return {p, f:6, v:11, n:'でんせつの きわめまる', t:'78のしんかを すべてなしとげた なわの王'};
+ const f = Math.floor(i / 11), v = i % 11;
+ return {p, f, v, n:PRE[v] + FORMS[f].n, t: v ? FORMS[f].t + '。' + ADD[v] : FORMS[f].t};
+});
+const LEVELS = [0,0.5,1,2,3,4,5,6,7,8];
+const lvTxt = l => 'Lv' + l;
+const ptOf = l => 1 + Math.ceil(l);
+const MW = {1: 0.5, 2: 1, 3: 3, 4: 1, 5: 1};
+const mPt = (l, k) => k === 1 ? Math.ceil(ptOf(l) / 2) : ptOf(l) * MW[k];
+const oldPts = p => { let n = 0; techs().forEach(t => { const r = p.rec[t.id]; if (r) MARKS.forEach(m => { if (r[m.k]) n += ptOf(t.l); }); }); return n; };
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
+const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+
+// ---- 保存 ----
+const KEY = 'nawa-wazazukan-v1';
+let canStore = true, S;
+function fresh() { return {v:1, players:[], cur:null, custom:[], sheet:{id:'', tab:''}, teacher:null}; }
+function load() {
+ try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.v === 1 && Array.isArray(s.players)) return fix(s); }
+ catch (e) { canStore = false; }
+ return fresh();
+}
+function fix(s) { s.teacher = s.teacher || null; s.custom = Array.isArray(s.custom) ? s.custom : []; s.sheet = s.sheet || {id:'', tab:''}; s.players.forEach(p => { p.rec = p.rec || {}; p.sent = p.sent || {}; }); if (!s.players.some(p => p.id === s.cur)) s.cur = null; return s; }
+// 'wait': まだ決まっていない、'db': どの端末でもそろう、'local': この端末だけ
+let mode = 'wait', DB = null;
+const synced = {}, qs = {};
+function syncErr(e) {
+ const c = e && e.code;
+ toast(c === 'invalid_argument' ? 'この画面では記録を変えられません（見るだけの共有です）。' : c === 'quota_exceeded' ? '記録の保存場所がいっぱいです。先生に知らせてください。' : '記録を保存できませんでした。通信を確かめてください。');
+}
+function put(path, obj) {
+ const j = JSON.stringify(obj); if (synced[path] === j) return; synced[path] = j;
+ qs[path] = (qs[path] || Promise.resolve()).then(() => DB.doc(path).set(JSON.parse(j))).catch(e => { if (synced[path] === j) delete synced[path]; syncErr(e); });
+}
+function del(path) {
+ if (!(path in synced)) return; delete synced[path];
+ qs[path] = (qs[path] || Promise.resolve()).then(() => DB.doc(path).delete()).catch(syncErr);
+}
+const metaOf = () => ({custom: S.custom, teacher: S.teacher || null, regLock: !!S.regLock, sheet: S.sheet, sv: S.sv || 2});
+function save() {
+ if (mode === 'local') { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { canStore = false; } return; }
+ if (mode !== 'db') return;
+ const ids = new Set();
+ S.players.forEach(p => { ids.add(p.id); const {id, ...rest} = p; put('players/' + id, rest); });
+ Object.keys(synced).filter(k => k.startsWith('players/') && !ids.has(k.slice(8))).forEach(del);
+ put('meta/app', metaOf());
+}
+S = fresh();
+const P = () => S.players.find(p => p.id === S.cur);
+
+// ---- 技の一覧 ----
+const techs = () => BASE.map((b, i) => ({id:'b' + i, n:b[0], g:b[1], l:b[2]})).concat(S.custom.map(c => ({id:c.id, n:c.n, g:c.g, l:c.l, memo:c.memo, own:1})));
+const techById = id => techs().find(t => t.id === id);
+
+// ---- 計算 ----
+function calc(p) {
+ const T = techs(), fam = {};
+ let pts = 0, got = 0, any = 0, top = null;
+ FAMS.forEach(f => fam[f[0]] = {pts:0, got:0, all:0});
+ T.forEach(t => {
+  const r = p.rec[t.id] || {}, f = fam[t.g] || fam[9];
+  f.all++;
+  let tp = 0; MARKS.forEach(m => { if (r[m.k]) tp += mPt(t.l, m.k); });
+  pts += tp; f.pts += tp;
+  if (r[1]) { got++; f.got++; if (top === null || t.l > top) top = t.l; }
+  if (r[3]) any++;
+ });
+ pts += p.carry | 0;
+ let st = 0; STAGES.forEach((s, i) => { if (pts >= s.p) st = i; });
+ if ((p.best | 0) > st) st = p.best | 0; else p.best = st;
+ let tokui = null, best = 0; FAMS.forEach(f => { if (fam[f[0]].pts > best) { best = fam[f[0]].pts; tokui = f[0]; } });
+ return {pts, got, any, top, st, fam, tokui, total:T.length};
+}
+function migrate(x) { if (x.sv === 2) return; const keep = S; S = x; x.players.forEach(p => { p.carry = 0; }); x.players.forEach(p => { const o = oldPts(p), n = calc(p).pts; if (o > n) p.carry = o - n; }); x.sv = 2; S = keep; }
+
+function entries(p) {
+ const out = [];
+ techs().forEach(t => { const r = p.rec[t.id]; if (!r) return; MARKS.forEach(m => { if (r[m.k]) out.push({d:r[m.k], t, m}); }); });
+ Object.keys(p.rec).forEach(id => { if (!techById(id)) { const r = p.rec[id]; MARKS.forEach(m => { if (r[m.k]) out.push({d:r[m.k], t:{id, n:(r.name || 'けした技'), g:9, l:r.lv || 0, gone:1}, m}); }); } });
+ return out.sort((a, b) => b.d.localeCompare(a.d) || b.m.k - a.m.k);
+}
+
+// ---- あいぼうの絵 ----
+function buddySvg(i, col, face, shadow) {
+ const S0 = STAGES[i], st = S0.f, v = S0.v, c = shadow ? 'rgba(0,0,0,.16)' : col, ink = shadow ? 'rgba(0,0,0,.28)' : '#2a1a0c', rope = shadow ? 'rgba(0,0,0,.06)' : '#fff7e0';
+ const sz = [0.62, 0.72, 0.8, 0.86, 0.9, 0.95, 1][st];
+ const cy = 132, r = 58 * sz + 8;
+ let s = (v >= 8 && !shadow) ? `<circle cx="120" cy="132" r="${r + 26}" fill="#fff6a8" opacity="${v >= 11 ? .9 : .5}"/>` : '';
+ s += `<ellipse cx="120" cy="214" rx="${46 + st * 6}" ry="9" fill="${ink}" opacity=".15"/>`;
+ // なわの輪（まわる）
+ const rings = [0, 0, 0, 1, 2, 3, 5][st];
+ if (rings) {
+  s += `<g class="spin">`;
+  for (let i = 0; i < rings; i++) s += `<ellipse cx="120" cy="125" rx="${104 - i * 3}" ry="${34 - i * 2}" fill="none" stroke="${c}" stroke-width="4" stroke-dasharray="${i % 2 ? '14 10' : '40 14'}" opacity=".75" transform="rotate(${i * 36} 120 125)"/>`;
+  s += `</g>`;
+ }
+ s += `<g class="hop">`;
+ // つばさ
+ if (st >= 5) s += [[-1], [1]].map(([k]) => `<path d="M${120 + k * r * .8} ${cy - 6} q${k * 56} -50 ${k * 70} -6 q${-k * 20} 6 ${-k * 30} 18 q${k * 22} 4 ${k * 26} 22 q${-k * 30} 0 ${-k * 56} -12" fill="${c}" stroke="${ink}" stroke-width="3" stroke-linejoin="round" opacity=".9"/>`).join('');
+ if (v >= 6) s += `<path d="M${120 + r * .7} ${cy + r * .5} q40 10 34 -22 q-4 -16 -18 -8" fill="none" stroke="${ink}" stroke-width="6" stroke-linecap="round"/>`;
+ // なわ（頭の上）
+ if (st >= 2) {
+  const n = st >= 3 ? 2 : 1;
+  for (let i = 0; i < n; i++) s += `<path d="M${120 - r - 14} ${cy + 20} Q120 ${cy - r * 2 - 70 - i * 22} ${120 + r + 14} ${cy + 20}" fill="none" stroke="${i ? c : ink}" stroke-width="${i ? 4 : 5}" stroke-linecap="round" ${i ? 'stroke-dasharray="6 7"' : ''}/>`;
+ }
+ // 足
+ if (st >= 1) s += `<path d="M${120 - r * .4} ${cy + r - 6} v18 h-12 M${120 + r * .4} ${cy + r - 6} v18 h12" fill="none" stroke="${ink}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`;
+ // 耳（なわのループ）
+ if (st >= 3) s += [-1, 1].map(k => `<path d="M${120 + k * r * .45} ${cy - r * .8} q${k * 10} -38 ${k * 30} -22 q${k * 8} 18 ${-k * 16} 26" fill="${c}" stroke="${ink}" stroke-width="3.5" stroke-linejoin="round"/>`).join('');
+ // からだ
+ s += `<circle cx="120" cy="${cy}" r="${r}" fill="${c}" stroke="${ink}" stroke-width="4"/>`;
+ if (st === 0) {
+  // まきまきの線
+  s += `<path d="M120 ${cy} m-8 0 a8 8 0 1 1 16 0 a16 16 0 1 1 -32 0 a24 24 0 1 1 48 0 a32 32 0 1 1 -64 0" fill="none" stroke="${rope}" stroke-width="4" opacity=".8"/>`;
+  s += `<path d="M98 ${cy - 6} q7 6 14 0 M128 ${cy - 6} q7 6 14 0" fill="none" stroke="${ink}" stroke-width="3.5" stroke-linecap="round"/>`;
+  s += `<text x="${120 + r}" y="${cy - r + 4}" font-size="22" font-weight="800" fill="${ink}" font-family="sans-serif">z</text><text x="${132 + r}" y="${cy - r - 16}" font-size="16" font-weight="800" fill="${ink}" font-family="sans-serif">z</text>`;
+ } else {
+  // おなかのもよう
+  s += `<ellipse cx="120" cy="${cy + r * .35}" rx="${r * .55}" ry="${r * .4}" fill="${rope}" opacity=".55"/>`;
+  // 目
+  const ey = cy - r * .18, ex = r * .36;
+  s += [-1, 1].map(k => `<circle cx="${120 + k * ex}" cy="${ey}" r="${7 + st * .6}" fill="${ink}"/><circle cx="${122 + k * ex}" cy="${ey - 3}" r="2.6" fill="#fff"/>`).join('');
+  s += `<path d="M${120 - 10} ${ey + 16} q10 ${face ? 12 : 8} 20 0" fill="none" stroke="${ink}" stroke-width="3.5" stroke-linecap="round"/>`;
+  if (st >= 3 && !shadow) s += [-1, 1].map(k => `<ellipse cx="${120 + k * r * .62}" cy="${ey + 14}" rx="8" ry="5" fill="#ff8fa0" opacity=".8"/>`).join('');
+ }
+ if (v >= 1 && st < 3) s += [-1, 1].map(k => `<ellipse cx="${120 + k * r * .62}" cy="${cy - r * .18 + 14}" rx="8" ry="5" fill="#ff8fa0" opacity="${shadow ? 0 : .8}"/>`).join('');
+ if (v >= 2) s += [0, 1, 2].map(j => `<path d="M${120 - r * .42} ${cy + r * .22 + j * 10} q${r * .42} 8 ${r * .84} 0" fill="none" stroke="${ink}" stroke-width="3.5" opacity=".55"/>`).join('');
+ if (v >= 3) s += `<path d="M${120 - r * .86} ${cy - r * .5} q${r * .86} -${r * .3} ${r * 1.72} 0" fill="none" stroke="#ff5a36" stroke-width="9" stroke-linecap="round" opacity="${shadow ? 0 : 1}"/><path d="M${120 + r * .8} ${cy - r * .52} l16 -10 m-16 10 l18 6" stroke="#ff5a36" stroke-width="6" stroke-linecap="round" opacity="${shadow ? 0 : 1}"/>`;
+ if (v >= 5) s += `<path d="M${120 - r * .75} ${cy + r * .62} q${r * .75} ${r * .3} ${r * 1.5} 0" fill="none" stroke="#2f9bff" stroke-width="11" stroke-linecap="round" opacity="${shadow ? 0 : 1}"/><path d="M${120 + r * .5} ${cy + r * .72} l6 24" stroke="#2f9bff" stroke-width="9" stroke-linecap="round" opacity="${shadow ? 0 : 1}"/>`;
+ if (v >= 9 && !shadow) s += star(120, cy + r * .38, 9, '#ffe14d', ink);
+ if (v >= 4 && !shadow) s += spark(120 - r - 26, cy - r * .7, 9);
+ if (v >= 7 && !shadow) s += spark(120 + r + 24, cy - r * .9, 7) + spark(120 + r + 6, cy + r * .9, 6);
+ if (v >= 10 && st < 6 && !shadow) s += `<path d="M${120 - 16} ${cy - r - 2} l4 -16 l8 9 l4 -12 l4 12 l8 -9 l4 16 z" fill="#ffe14d" stroke="${ink}" stroke-width="2.5" stroke-linejoin="round"/>`;
+ // 手とグリップ
+ if (st >= 2) s += [-1, 1].map(k => `<path d="M${120 + k * (r - 4)} ${cy + 4} l${k * 16} 4" stroke="${ink}" stroke-width="6" stroke-linecap="round"/><rect x="${120 + k * (r + 14) - 5}" y="${cy - 2}" width="10" height="24" rx="4" fill="${rope}" stroke="${ink}" stroke-width="3"/>`).join('');
+ // ほし
+ if (st >= 4 && !shadow) s += star(120, cy - r * .62, 11, '#ffe14d', ink);
+ if (st >= 6 && !shadow) s += [-1, 0, 1].map(k => star(120 + k * 30, cy - r - 24 + Math.abs(k) * 10, k ? 10 : 14, '#ffe14d', ink)).join('');
+ s += `</g>`;
+ return s;
+}
+function spark(cx, cy, r) { return `<path d="M${cx} ${cy - r * 1.6} Q${cx} ${cy} ${cx + r * 1.6} ${cy} Q${cx} ${cy} ${cx} ${cy + r * 1.6} Q${cx} ${cy} ${cx - r * 1.6} ${cy} Q${cx} ${cy} ${cx} ${cy - r * 1.6}Z" fill="#fff" stroke="#ffb800" stroke-width="2"/>`; }
+function star(cx, cy, r, fill, ink) {
+ let d = '';
+ for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .45 : r; d += (i ? 'L' : 'M') + (cx + rr * Math.cos(a)).toFixed(1) + ' ' + (cy + rr * Math.sin(a)).toFixed(1); }
+ return `<path d="${d}Z" fill="${fill}" stroke="${ink}" stroke-width="2.5" stroke-linejoin="round"/>`;
+}
+const BASECOL = '#ffb347';
+const buddyCol = c => STAGES[c.st].f >= 2 && c.tokui ? famCol(c.tokui) : BASECOL;
+const buddyName = (p, c) => p.buddy ? p.buddy : STAGES[c.st].n;
+
+// ---- 画面 ----
+let tab = 'home', fam = 0, lastStage = null;
+function drawHero() {
+ const p = P(), c = calc(p);
+ $('buddy').innerHTML = buddySvg(c.st, buddyCol(c), 1);
+ $('meName').textContent = p.name + ' さん';
+ $('buddy').setAttribute('aria-label', `あいぼう ${buddyName(p, c)}（しんか ${c.st + 1}）`);
+ $('bname').textContent = buddyName(p, c);
+ $('bstage').textContent = `しんか ${c.st + 1} / ${STAGES.length}　${STAGES[c.st].t}`;
+ const nx = STAGES[c.st + 1];
+ if (nx) { const a = STAGES[c.st].p; $('bbar').style.width = Math.max(0, Math.min(100, (c.pts - a) / (nx.p - a) * 100)) + '%'; $('bnext').textContent = `つぎの しんかまで あと ${nx.p - c.pts} ポイント`; }
+ else { $('bbar').style.width = '100%'; $('bnext').textContent = 'さいごの すがたまで しんかした！ まだまだ技をふやそう'; }
+ $('sGot').textContent = c.got; $('sAll').textContent = c.any; $('sPts').textContent = c.pts;
+ return c;
+}
+function card(t, p) {
+ const r = p.rec[t.id] || {}, col = famCol(t.g);
+ const dots = MARKS.map(m => `<i class="${r[m.k] ? 'on' : ''} ${m.bonus ? 'bn' : ''}" style="${r[m.k] ? 'background:' + col : ''}" title="${esc(m.s)}"></i>`).join('');
+ return `<button class="wz ${r[1] ? 'got' : ''}" data-t="${esc(t.id)}" style="${r[1] ? 'color:' + col : ''}"><span class="lv" style="background:${col}">${esc(famName(t.g))}・${lvTxt(t.l)}</span><span class="nm" style="color:var(--ink)">${esc(t.n)}</span><span class="dots" aria-label="${esc(MARKS.filter(m => r[m.k]).map(m => m.s).join('、') || 'まだ')}">${dots}</span></button>`;
+}
+function drawHome(c) {
+ const p = P(), T = techs();
+ const yet = T.filter(t => !(p.rec[t.id] || {})[3]).sort((a, b) => a.l - b.l || ((p.rec[b.id] || {})[1] ? 1 : 0) - ((p.rec[a.id] || {})[1] ? 1 : 0));
+ $('nextGrid').innerHTML = yet.slice(0, 6).map(t => card(t, p)).join('') || '<p>ぜんぶ いつでも跳べる！ すごい！</p>';
+ const e = entries(p).slice(0, 6);
+ $('recent').innerHTML = e.length ? e.map(row).join('') : '<p class="note">まだ記録がありません。「わざ」から、できた技をタップしてね。</p>';
+ $('famBars').innerHTML = FAMS.filter(f => c.fam[f[0]].all).map(f => { const x = c.fam[f[0]]; return `<div class="famrow"><span style="color:${f[2]}">${f[1]}</span><span class="bar"><i style="width:${x.got / x.all * 100}%;background:${f[2]}"></i></span><span>${x.got}/${x.all}</span></div>`; }).join('');
+ const un = unsent(p).length;
+ $('remind').hidden = FILEV || un < 10;
+ $('remind').textContent = `まだスプレッドシートに送っていない記録が ${un}件あります。スプレッドシートにも「せってい」から送っておくと、あとから見返せるよ。`;
+ $('tokui').textContent = c.tokui ? `とくいなけいとう：${famName(c.tokui)}（いちばんポイントが多い。しんか23から あいぼうの色になります）` : '';
+}
+function row(e) { return `<div class="item"><span class="d">${esc(e.d.replace(/-/g, '/'))}</span><span class="t" style="border-left:5px solid ${famCol(e.t.g)};padding-left:8px">${esc(e.t.n)}</span><span class="k">${esc(e.m.s)}</span></div>`; }
+function drawWaza() {
+ const p = P(), q = $('q').value.trim().toLowerCase().replace(/\s+/g, ''), lv = $('fLv').value, st = $('fSt').value;
+ const list = techs().filter(t => {
+  if (fam && t.g !== fam) return false;
+  if (lv !== '' && String(t.l) !== lv) return false;
+  const r = p.rec[t.id] || {};
+  if (st === 'yet' && r[1]) return false; if (st === 'got' && !r[1]) return false; if (st === 'any' && !r[3]) return false;
+  if (q && !t.n.toLowerCase().replace(/\s+/g, '').includes(q)) return false;
+  return true;
+ });
+ $('cnt').textContent = `${list.length} 技`;
+ $('wazaGrid').innerHTML = list.map(t => card(t, p)).join('') || '<p class="note">見つかりませんでした。</p>';
+}
+function drawLog() {
+ const p = P(), e = entries(p), m = {};
+ e.filter(x => x.m.k === 1).forEach(x => { const k = x.d.slice(0, 7); m[k] = (m[k] || 0) + 1; });
+ const ks = Object.keys(m).sort();
+ if (ks.length) {
+  const all = []; let [y, mo] = ks[0].split('-').map(Number); const [ye, me] = ks[ks.length - 1].split('-').map(Number);
+  while (y < ye || (y === ye && mo <= me)) { all.push(y + '-' + String(mo).padStart(2, '0')); mo++; if (mo > 12) { mo = 1; y++; } }
+  const show = all.slice(-12), mx = Math.max(...show.map(k => m[k] || 0), 1);
+  $('mon').innerHTML = show.map(k => `<div><span>${esc(k.replace('-', '年').replace(/^(\d+年)0?/, '$1'))}月</span><span><span class="b" style="width:${(m[k] || 0) / mx * 100}%"></span></span><span>${m[k] || 0}</span></div>`).join('');
+ } else $('mon').innerHTML = '<p class="note">はじめて跳べた技が記録されると、ここにグラフが出ます。</p>';
+ $('logList').innerHTML = e.length ? e.map(x => row(x).replace('</div>', `<span class="tag">${p.sent[x.t.id + '|' + x.m.k] ? '送った' : ''}</span></div>`)).join('') : '<p class="note">まだ記録がありません。</p>';
+}
+function drawSet() {
+ const p = P();
+ const af = document.activeElement;
+ if (af !== $('pName')) $('pName').value = p.name; if (af !== $('pBuddy')) $('pBuddy').value = p.buddy || '';
+ if (af !== $('shId')) $('shId').value = S.sheet.id || ''; if (af !== $('shTab')) $('shTab').value = S.sheet.tab || '';
+ const un = unsent(p).length; $('shSend').textContent = un ? `まだの記録を送る（${un}件）` : 'まだの記録を送る'; $('shSend').disabled = !un;
+ $('rules').innerHTML = `<p style="margin:0 0 8px">技ごとに5つのチェックがあります。もとになる点は「レベル＋1」（レベル0.5は2）。「はじめて跳べた」はその半分、「3回に1回」「左右反対」「うしろ」は1つ分、「いつでも（3回連続）」は3つ分です。例：Lv3の技なら はじめて2・3回に1回4・いつでも12・左右反対4・うしろ4ポイント。しんかは全部で78。7つのすがたに それぞれ11のしんかがあり、さいごが78番目です。</p><div class="list">${FORMS.map((f, i) => `<div class="item"><span class="k">しんか${i * 11 + 1}〜${i * 11 + 11}</span><span class="t">${f.n}</span><span class="tag">${PTS[i * 11]}ポイントから</span></div>`).join('')}<div class="item"><span class="k">しんか78</span><span class="t">${STAGES[77].n}</span><span class="tag">${PTS[77]}ポイント</span></div></div><p class="note">しんか23（はねまる）から、いちばんポイントが多いけいとうの色になります。</p>`;
+}
+function drawAll() { if (!P()) return; const c = drawHero(); drawHome(c); drawGal(c); if (tab === 'waza') drawWaza(); if (tab === 'log') drawLog(); if (tab === 'set') drawSet(); lastStage = c.st; }
+function go(t) {
+ tab = t;
+ document.querySelectorAll('section[data-tab]').forEach(s => s.classList.toggle('on', s.dataset.tab === t));
+ document.querySelectorAll('.tabs button').forEach(b => b.dataset.go === t ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+ $('heroin').hidden = t !== 'home';
+ drawAll(); scrollTo(0, 0);
+}
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => go(b.dataset.go));
+$('famChips').innerHTML = [[0, 'ぜんぶ', '']].concat(FAMS).map(f => `<button data-f="${f[0]}" aria-pressed="${f[0] === 0}">${f[1]}</button>`).join('');
+$('famChips').onclick = e => { const b = e.target.closest('button'); if (!b) return; fam = +b.dataset.f; $('famChips').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); drawWaza(); };
+$('fLv').innerHTML = '<option value="">レベル ぜんぶ</option>' + LEVELS.map(l => `<option value="${l}">${lvTxt(l)}</option>`).join('');
+$('q').oninput = drawWaza; $('fLv').onchange = drawWaza; $('fSt').onchange = drawWaza;
+
+// ---- 技のシート ----
+let openId = null;
+document.addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b && !b.closest('#dlg')) openTech(b.dataset.t); });
+function openTech(id) {
+ const t = techById(id); if (!t) return;
+ openId = id; $('dDate').value = today(); $('dMsg').textContent = '';
+ drawTech(); $('dlg').hidden = false; $('dClose').focus();
+}
+function drawTech() {
+ const t = techById(openId), p = P(), r = p.rec[t.id] || {};
+ $('dName').textContent = t.n;
+ $('dInfo').textContent = `${famName(t.g)}・${lvTxt(t.l)}${t.memo ? '・' + t.memo : ''}${t.own ? '（先生が登録した技）' : ''}`;
+ $('dMarks').innerHTML = MARKS.map(m => { const on = r[m.k], lock = m.bonus && !r[1]; return `<div class="mk ${on ? 'on' : ''}"><div><b>${esc(m.t)}　<span style="color:var(--red)">${mPt(t.l, m.k)}pt</span></b><small>${on ? esc(on.replace(/-/g, '/')) + ' にできた' : lock ? 'はじめて跳べたら チェックできます' : 'まだ'}</small></div><button data-m="${m.k}" ${lock ? 'disabled' : ''} class="${on ? '' : 'main'}">${on ? 'けす' : 'できた！'}</button></div>`; }).join('');
+}
+$('dMarks').onclick = e => {
+ const b = e.target.closest('button[data-m]'); if (!b) return;
+ const k = +b.dataset.m, t = techById(openId), p = P(), d = $('dDate').value || today();
+ if (d > today()) { $('dMsg').textContent = 'まだ来ていない日は えらべません。'; return; }
+ const c0 = calc(p), before = c0.st, beforePts = c0.pts;
+ const r = p.rec[t.id] = p.rec[t.id] || {};
+ r.name = t.n; r.lv = t.l;
+ if (r[k]) {
+  if (k <= 3) { for (let j = k; j <= 3; j++) delete r[j]; if (k === 1) { delete r[4]; delete r[5]; } }
+  else delete r[k];
+  $('dMsg').textContent = 'チェックを けしました。';
+ } else {
+  r[k] = d;
+  if (k <= 3) for (let j = 1; j < k; j++) if (!r[j]) r[j] = d;
+  if (k > 3 && !r[1]) r[1] = d;
+  $('dMsg').textContent = '';
+ }
+ if (!MARKS.some(m => r[m.k])) delete p.rec[t.id];
+ save(); drawTech(); drawAll();
+ const after = calc(p);
+ if (after.pts > beforePts) $('dMsg').textContent = `+${after.pts - beforePts} ポイント！`;
+ if (after.st > before) { if (STAGES[after.st].f > STAGES[before].f || after.st === 77) boom(p, after); else toast(`しんか！ ${STAGES[after.st].n}（${after.st + 1}/78）になった`); }
+ if (!canStore) toast('この画面では記録を保存できません。先生メニューの「ファイルに保存」でのこしてください。');
+};
+const closeDlg = () => { $('dlg').hidden = true; openId = null; };
+$('dClose').onclick = closeDlg;
+$('dlg').onclick = e => { if (e.target === $('dlg')) closeDlg(); };
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('boom').hidden) $('boom').hidden = true; else if (!$('dlg').hidden) closeDlg(); } });
+function boom(p, c) {
+ $('boomSvg').innerHTML = buddySvg(c.st, buddyCol(c), 1);
+ $('boomSvg').classList.remove('pop'); $('boomSvg').getBoundingClientRect(); $('boomSvg').classList.add('pop');
+ $('boomT').textContent = `${STAGES[c.st].n} に しんかした！`;
+ $('boomTxt').textContent = STAGES[c.st].t;
+ $('boom').hidden = false; $('boomOk').focus();
+}
+$('boomOk').onclick = () => { $('boom').hidden = true; };
+let tt; function toast(s) { $('toast').textContent = s; $('toast').hidden = false; clearTimeout(tt); tt = setTimeout(() => $('toast').hidden = true, 3200); }
+
+// ---- じぶん ----
+const normName = n => n.trim().replace(/\s+/g, ' ').normalize('NFKC').toLowerCase();
+$('pSave').onclick = () => {
+ const p = P(), n = $('pName').value.trim().replace(/\s+/g, ' ');
+ if (!n) { $('pMsg').textContent = 'なまえを入れてください。'; return; }
+ if (S.players.some(q => q.id !== p.id && normName(q.name) === normName(n))) { $('pMsg').textContent = 'その なまえは ほかの人が使っています。'; return; }
+ p.name = n; p.buddy = $('pBuddy').value.trim(); save(); drawAll(); $('pMsg').textContent = '保存しました。';
+};
+$('pPinGo').onclick = async () => {
+ const a = $('pPinA').value, b = $('pPinB').value;
+ if (!/^\d{4}$/.test(a)) { $('pPinMsg').textContent = 'パスは4けたの数字にしてね。'; return; }
+ if (a !== b) { $('pPinMsg').textContent = '2つのパスが ちがいます。'; return; }
+ const pin = await mkPin(a); P().pin = pin; save(); $('pPinA').value = ''; $('pPinB').value = ''; $('pPinMsg').textContent = 'パスを変えました。';
+};
+
+// ---- パス ----
+async function digest(t) {
+ try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
+ catch (e) { let h = 2166136261; for (const ch of t) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; } return 'f' + h.toString(16); }
+}
+async function mkPin(pin) { const salt = Math.random().toString(36).slice(2, 10); return {s: salt, h: await digest(salt + ':' + pin)}; }
+async function okPin(rec, pin) { return !!rec && rec.h === await digest(rec.s + ':' + pin); }
+
+// ---- はじめの画面 ----
+const SKEY = 'nawa-wazazukan-login';
+let gMode = 'login', gNew = null, miss = 0, lockUntil = 0;
+function gateDraw() {
+ $('gateSvg').innerHTML = buddySvg(12, BASECOL, 1);
+ $('gStep1').hidden = gMode !== 'login'; $('gStep2').hidden = gMode === 'login';
+ $('gBack').hidden = gMode === 'login';
+ $('gGo').textContent = gMode === 'login' ? 'はいる' : 'このパスで はじめる';
+}
+function showGate() {
+ document.body.classList.add('locked'); $('gate').hidden = false; gMode = 'login'; gNew = null;
+ $('gName').value = ''; $('gPin').value = ''; $('gPin2').value = ''; $('gMsg').textContent = '';
+ $('tDet').open = false; tClose(); gateDraw();
+}
+function enter(p) {
+ S.cur = p.id; save(); try { sessionStorage.setItem(SKEY, p.id); } catch (e) {}
+ $('gate').hidden = true; document.body.classList.remove('locked'); miss = 0;
+ go('home');
+}
+$('gForm').onsubmit = async e => {
+ e.preventDefault();
+ if (Date.now() < lockUntil) { $('gMsg').textContent = `まちがいが続いたので、${Math.ceil((lockUntil - Date.now()) / 1000)}秒まってね。`; return; }
+ if (gMode === 'login') {
+  const n = $('gName').value.trim().replace(/\s+/g, ' '), pin = $('gPin').value;
+  if (!n) { $('gMsg').textContent = 'なまえを入れてね。'; return; }
+  if (!/^\d{4}$/.test(pin)) { $('gMsg').textContent = 'パスは4けたの数字だよ。'; return; }
+  const p = S.players.find(q => normName(q.name) === normName(n));
+  if (p && p.pin) {
+   if (await okPin(p.pin, pin)) return enter(p);
+   miss++; $('gPin').value = '';
+   if (miss >= 5) { lockUntil = Date.now() + 30000; miss = 0; $('gMsg').textContent = 'まちがいが5回続いたので、30秒まってね。'; }
+   else $('gMsg').textContent = 'なまえか パスが ちがいます。';
+   return;
+  }
+  gNew = {n, pin, id: p ? p.id : null};
+  if (!p && S.regLock) { gNew = null; $('gMsg').textContent = 'その なまえは 見つかりません。はじめての人は、先生に登録してもらってね。'; return; }
+  gMode = 'new';
+  $('gHello').textContent = p ? `${p.name} さん、あたらしいパスを決めよう。` : `はじめての人？「${n}」で はじめるよ。なまえを まちがえていないか 確かめてね。`;
+  $('gMsg').textContent = ''; gateDraw(); $('gPin2').focus(); return;
+ }
+ if ($('gPin2').value !== gNew.pin) { $('gMsg').textContent = 'さっきのパスと ちがいます。もう一度入れてね。'; $('gPin2').value = ''; return; }
+ const pin = await mkPin(gNew.pin);
+ let p = gNew.id && S.players.find(q => q.id === gNew.id);
+ if (!p) { p = {id: uid('p'), name: gNew.n, buddy: '', rec: {}, sent: {}}; S.players.push(p); }
+ p.pin = pin; save(); enter(p);
+};
+$('gBack').onclick = () => { gMode = 'login'; gNew = null; $('gMsg').textContent = ''; $('gPin').value = ''; gateDraw(); };
+let idleT; const idle = () => { clearTimeout(idleT); idleT = setTimeout(() => { if (P() && $('gate').hidden) { try { sessionStorage.removeItem(SKEY); } catch (e) {} S.cur = null; save(); closeDlg(); showGate(); $('gMsg').textContent = 'しばらく さわらなかったので、とじました。'; } }, 5 * 60 * 1000); };
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, idle, true); idle();
+$('logout').onclick = () => { try { sessionStorage.removeItem(SKEY); } catch (e) {} S.cur = null; save(); closeDlg(); showGate(); };
+
+// ---- 先生メニュー ----
+let tOpen = false, tAct = null;
+function tClose() { tOpen = false; $('tPanel').hidden = true; $('tLock').hidden = false; $('tPin').value = ''; $('tPin2').value = ''; $('tMsg').textContent = ''; $('tCf').hidden = true; tHint(); }
+function tHint() { const first = !S.teacher; $('tPin2Box').hidden = !first; $('tHint').textContent = first ? 'はじめに、先生だけが知っているパスを決めてください。' : '先生パスを入れると、パスのリセットや人を消すこと、バックアップができます。'; $('tGo').textContent = first ? '先生パスを決める' : 'ひらく'; }
+$('tGo').onclick = async () => {
+ const a = $('tPin').value;
+ if (!/^\d{4,8}$/.test(a)) { $('tMsg').textContent = '先生パスは4〜8けたの数字です。'; return; }
+ if (!S.teacher) {
+  if (a !== $('tPin2').value) { $('tMsg').textContent = '2つのパスが ちがいます。'; return; }
+  S.teacher = await mkPin(a); save();
+ } else if (!(await okPin(S.teacher, a))) { $('tMsg').textContent = '先生パスが ちがいます。'; $('tPin').value = ''; return; }
+ tOpen = true; $('tLock').hidden = true; $('tPanel').hidden = false; tDraw();
+};
+$('tClose').onclick = () => { tClose(); $('tDet').open = false; };
+function custDraw() { $('custList').innerHTML = S.custom.map(t => `<div class="item"><span class="t" style="border-left:5px solid ${famCol(t.g)};padding-left:8px">${esc(t.n)}</span><span class="k">${esc(famName(t.g))}・${lvTxt(t.l)}</span><button type="button" data-cd="${esc(t.id)}">消す</button></div>`).join(''); }
+let cdArm = null;
+$('custList').onclick = e => {
+ const b = e.target.closest('[data-cd]'); if (!b || !tOpen) return;
+ if (cdArm !== b.dataset.cd) { cdArm = b.dataset.cd; b.textContent = 'もう一度おすと消えます'; return; }
+ const t = S.custom.find(c => c.id === cdArm); S.custom = S.custom.filter(c => c.id !== cdArm); cdArm = null; save(); custDraw();
+ $('nMsg').textContent = t ? `「${t.n}」を図鑑から消しました（できた記録は残ります）。` : '';
+};
+function tDraw() {
+ custDraw();
+ $('tReg').checked = !!S.regLock;
+ $('tList').innerHTML = S.players.length ? S.players.map(p => { const c = calc(p); return `<div class="item"><span class="t">${esc(p.name)}<br><span class="tag">技 ${c.got}・しんか ${c.st + 1}${p.pin ? '' : '・パスまだ'}</span></span><button type="button" data-rs="${esc(p.id)}">パスをリセット</button><button type="button" data-dl="${esc(p.id)}">消す</button></div>`; }).join('') : '<p class="note">まだ だれも登録していません。</p>';
+}
+$('tList').onclick = e => {
+ const r = e.target.closest('[data-rs]'), d = e.target.closest('[data-dl]'); if (!tOpen || (!r && !d)) return;
+ const p = S.players.find(q => q.id === (r || d).dataset[r ? 'rs' : 'dl']); if (!p) return;
+ tAct = {kind: r ? 'rs' : 'dl', id: p.id};
+ $('tCfTxt').textContent = r ? `「${p.name}」さんのパスをリセットします。次に入るときに 新しいパスを決めます。` : `「${p.name}」さんと その記録を この端末から消します。もとにもどせません。`;
+ $('tCf').hidden = false;
+};
+$('tReg').onchange = () => { if (!tOpen) return; S.regLock = $('tReg').checked; save(); $('tMsg2').textContent = S.regLock ? '新しい人は、先生メニューからだけ登録できます。' : 'はじめての人も、はじめの画面から登録できます。'; };
+$('tAdd').onclick = () => { if (!tOpen) return; const n = $('tNew').value.trim().replace(/\s+/g, ' '); if (!n) { $('tMsg2').textContent = 'なまえを入れてください。'; return; } if (S.players.some(q => normName(q.name) === normName(n))) { $('tMsg2').textContent = 'その なまえは もういます。'; return; } S.players.push({id: uid('p'), name: n, buddy: '', rec: {}, sent: {}}); save(); $('tNew').value = ''; $('tMsg2').textContent = `${n} さんを登録しました。はじめて入るときに パスを決めます。`; tDraw(); };
+$('tCfNo').onclick = () => { tAct = null; $('tCf').hidden = true; };
+$('tCfGo').onclick = () => {
+ if (!tAct || !tOpen) return; const p = S.players.find(q => q.id === tAct.id);
+ if (p) { if (tAct.kind === 'rs') { delete p.pin; $('tMsg2').textContent = `${p.name} さんのパスをリセットしました。`; } else { S.players = S.players.filter(q => q.id !== p.id); $('tMsg2').textContent = `${p.name} さんを消しました。`; } save(); }
+ tAct = null; $('tCf').hidden = true; tDraw();
+};
+
+// ---- あいぼう図鑑 ----
+function drawGal(c) {
+ $('galSum').textContent = `あいぼう図鑑（${c.st + 1} / 78）`;
+ $('galNote').textContent = '今の すがたまでと、つぎの すがたの1体目を見せています。';
+ if (!$('galDet').open) return;
+ const col = buddyCol(c);
+ const f = STAGES[c.st].f, lim = Math.min(77, f * 11 + 11);
+ $('gal').innerHTML = STAGES.slice(0, lim + 1).map((s, i) => `<div class="${i === c.st ? 'now' : ''}"><svg viewBox="0 0 240 240" aria-hidden="true">${buddySvg(i, i <= c.st ? col : '#000', 0, i > c.st)}</svg>${i + 1}. ${i <= c.st ? esc(s.n) : '？？？'}</div>`).join('');
+}
+$('galDet').addEventListener('toggle', () => { if ($('galDet').open && P()) drawGal(calc(P())); });
+
+// ---- 新しい技 ----
+$('nFam').innerHTML = FAMS.map(f => `<option value="${f[0]}">${f[1]}</option>`).join('');
+$('nLv').innerHTML = LEVELS.map(l => `<option value="${l}" ${l === 3 ? 'selected' : ''}>${lvTxt(l)}</option>`).join('');
+$('nAdd').onclick = () => {
+ if (!tOpen) return;
+ const n = $('nName').value.trim().replace(/\s+/g, ' ');
+ if (!n) { $('nMsg').textContent = '技の名前を入れてください。'; return; }
+ const g = +$('nFam').value, l = +$('nLv').value;
+ if (techs().some(t => t.n.replace(/\s+/g, '') === n.replace(/\s+/g, '') && t.g === g)) { $('nMsg').textContent = 'その技は もう図鑑にあります。'; return; }
+ S.custom.push({id: uid('u'), n, g, l, memo: $('nMemo').value.trim()}); save();
+ $('nName').value = ''; $('nMemo').value = ''; $('nMsg').textContent = `「${n}」を図鑑にくわえました。`; custDraw();
+};
+
+// ---- スプレッドシート ----
+const FILEV = !self.claude;
+if (FILEV) { $('shPanel').hidden = true; $('fileNote').hidden = false; }
+const SH_DEFAULT = '';
+function shId() { const v = (S.sheet.id || '').trim(); if (!v) return SH_DEFAULT; const m = v.match(/\/spreadsheets\/d\/([A-Za-z0-9_-]{20,})/); if (m) return m[1]; return /^[A-Za-z0-9_-]{20,}$/.test(v) ? v : null; }
+function shWhere() { return shId() === SH_DEFAULT ? '「わざずかん記録」' : 'えらんだスプレッドシート'; }
+$('shId').onchange = () => { S.sheet.id = $('shId').value.trim(); save(); };
+$('shTab').onchange = () => { S.sheet.tab = $('shTab').value.trim(); save(); };
+const range = () => { const t = (S.sheet.tab || '').trim(); return t ? `'${t.replace(/'/g, "''")}'!A1` : 'A1'; };
+const unsent = p => entries(p).filter(x => !p.sent[x.t.id + '|' + x.m.k]).reverse();
+const HEAD = ['できた日', 'なまえ', '技', 'けいとう', 'レベル', 'できたこと', 'ポイント', 'あいぼうの段階', '送った日時'];
+function nowTxt() { const d = new Date(); return today().replace(/-/g, '/') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+function rowsOf(p, list) { const c = calc(p), st = `${c.st + 1} ${STAGES[c.st].n}`, at = nowTxt(); return list.map(x => [x.d.replace(/-/g, '/'), p.name, x.t.n, famName(x.t.g), x.t.l, x.m.t, mPt(x.t.l, x.m.k), st, at]); }
+function sendErr(e) {
+ const c = e && e.code;
+ if (c === 'needs_reauth') return 'Google スプレッドシートとのつながりが切れています。claude.ai の設定のコネクタから、つなぎ直してください。';
+ if (c === 'server_not_connected') return 'Google スプレッドシートがつながっていません。claude.ai の設定のコネクタで、つないでから押してください。';
+ if (c === 'selection_required') return 'Google スプレッドシートのアカウントが複数あります。出てきた画面で、使うアカウントをえらんでください。';
+ if (c === 'approval_required' || c === 'not_in_manifest' || c === 'consent_required') return 'Google スプレッドシートを使う許可がありません。もう一度押すと、許可を求める画面が出ます。';
+ if (c === 'blocked_by_policy') return 'この画面からは Google スプレッドシートに書きこめません。';
+ if (c === 'tool_error') return 'スプレッドシートに書きこめませんでした。リンクと、タブの名前があっているかを確かめてください。';
+ if (c === 'not_granted' || c === 'capability_disabled' || c === 'capability_removed') return 'この画面からはスプレッドシートに書きこめません。claude.ai か Claude のアプリでこのページを開いてください。「表にコピー」で貼りつけることもできます。';
+ return 'スプレッドシートに届いたかどうか分かりませんでした。二重にならないよう、スプレッドシートを開いて確かめてから押し直してください。';
+}
+let mcpNs, pend = null;
+async function append(rows) {
+ if (mcpNs === undefined) mcpNs = await (self.claude?.use ? self.claude.use('mcp') : Promise.resolve(null)).catch(() => null);
+ if (!mcpNs) { $('shMsg').textContent = 'この画面からはスプレッドシートに書きこめません。claude.ai か Claude のアプリでこのページを開いてください。「きろく」の「表にコピー」で貼りつけることもできます。'; return false; }
+ $('shMsg').textContent = 'スプレッドシートに送っています…';
+ try { await mcpNs.callTool('Google Sheets', 'append_values', {spreadsheetId: shId(), range: range(), values: rows}); return true; }
+ catch (e) { $('shMsg').textContent = sendErr(e); return false; }
+}
+function ask(kind) {
+ S.sheet.id = $('shId').value.trim(); S.sheet.tab = $('shTab').value.trim(); save();
+ if (!shId()) { $('shMsg').textContent = 'スプレッドシートのリンクが読み取れません。入れ直すか、空にしてください。'; return; }
+ const p = P(), list = kind === 'head' ? [] : unsent(p);
+ pend = {kind, list, pid: p.id};
+ $('shCfTxt').textContent = kind === 'head' ? `見出しの行（${HEAD.join('・')}）を${shWhere()}の${S.sheet.tab ? '「' + S.sheet.tab + '」タブ' : 'いちばん左のタブ'}の最後に足します。` : `「${p.name}」の記録 ${list.length}件を、${shWhere()}の${S.sheet.tab ? '「' + S.sheet.tab + '」タブ' : 'いちばん左のタブ'}の最後に足します。`;
+ $('shCf').hidden = false; $('shMsg').textContent = '';
+}
+$('shSend').onclick = () => ask('rows');
+$('shHead').onclick = () => ask('head');
+$('shNo').onclick = () => { $('shCf').hidden = true; pend = null; };
+$('shGo').onclick = async () => {
+ if (!pend) return; const x = pend; pend = null; $('shCf').hidden = true; $('shGo').disabled = true;
+ const p = S.players.find(q => q.id === x.pid);
+ const ok = await append(x.kind === 'head' ? [HEAD] : rowsOf(p, x.list));
+ const p2 = S.players.find(q => q.id === x.pid);
+ if (ok) { if (x.kind !== 'head' && p2) x.list.forEach(e => p2.sent[e.t.id + '|' + e.m.k] = 1); save(); $('shMsg').textContent = x.kind === 'head' ? '見出しの行を送りました。' : `${x.list.length}件 送りました。`; drawSet(); }
+ $('shGo').disabled = false;
+};
+
+// ---- 表にコピー ----
+$('copyTsv').onclick = async () => {
+ const p = P(), e = entries(p).slice().reverse();
+ if (!e.length) { $('logMsg').textContent = 'まだ記録がありません。'; return; }
+ const txt = [HEAD.slice(0, 7)].concat(rowsOf(p, e).map(r => r.slice(0, 7))).map(r => r.map(v => String(v).replace(/[\t\n]/g, ' ')).join('\t')).join('\n');
+ const ok = `${e.length}件をコピーしました。スプレッドシートに貼りつけられます。`;
+ try { await navigator.clipboard.writeText(txt); $('logMsg').textContent = ok; }
+ catch (err) {
+  try { const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.append(ta); ta.select(); const done = document.execCommand('copy'); ta.remove(); $('logMsg').textContent = done ? ok : 'コピーできませんでした。'; }
+  catch (e2) { $('logMsg').textContent = 'コピーできませんでした。'; }
+ }
+};
+
+// ---- バックアップ ----
+let dl;
+(self.claude?.use ? self.claude.use('downloads') : Promise.resolve(null)).then(d => { dl = d; }).catch(() => {});
+$('bkSave').onclick = async () => {
+ if (!tOpen) return;
+ if (FILEV) {
+  try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 1)], {type: 'application/json'})); a.download = `わざずかん_${today()}.json`; document.body.append(a); a.click(); a.remove(); $('bkMsg').textContent = 'ファイルを保存しました。ダウンロードの場所を見てください。'; }
+  catch (e) { $('bkMsg').textContent = 'ファイルに保存できませんでした。'; }
+  return;
+ }
+ if (!dl) { $('bkMsg').textContent = 'この画面ではファイルに保存できません。claude.ai か Claude のアプリで開いてください。'; return; }
+ try { await dl.save({filename: `わざずかん_${today()}.json`, data: JSON.stringify(S, null, 1)}); $('bkMsg').textContent = '保存しました。'; }
+ catch (e) { $('bkMsg').textContent = e && e.code === 'declined' ? '保存をやめました。' : 'ファイルに保存できませんでした。'; }
+};
+let bkPend = null;
+$('bkLoad').onchange = async () => {
+ const f = $('bkLoad').files[0]; if (!f) return;
+ try {
+  const s = JSON.parse(await f.text());
+  if (!s || s.v !== 1 || !Array.isArray(s.players) || !s.players.length) throw 0;
+  s.players.forEach(p => { if (typeof p.name !== 'string' || typeof p.id !== 'string') throw 0; });
+  if (!tOpen) throw 0;
+  bkPend = fix(s);
+  $('bkCfTxt').textContent = `このファイルには ${s.players.length}人ぶん（${s.players.map(p => p.name).join('、')}）の記録があります。いまの この端末の記録と入れかえます。`;
+  $('bkCf').hidden = false; $('bkMsg').textContent = '';
+ } catch (e) { $('bkMsg').textContent = 'わざずかんのバックアップファイルではないようです。'; }
+ $('bkLoad').value = '';
+};
+$('bkNo').onclick = () => { bkPend = null; $('bkCf').hidden = true; };
+$('bkGo').onclick = () => { if (!bkPend || !tOpen) return; const t = S.teacher; migrate(bkPend); S = bkPend; if (!S.teacher) S.teacher = t; S.cur = null; bkPend = null; save(); $('bkCf').hidden = true; tDraw(); $('bkMsg').textContent = '読みこみました。'; };
+
+// ---- はじめる ----
+const h = self.claude?.hot;
+let bootD = {}, booted = false, gotP = false, gotM = false, metaExists = false;
+function setReady(on, msg) { $('gGo').disabled = !on; if (msg != null) $('gMsg').textContent = msg; }
+function refresh() {
+ if (!booted) return;
+ if (P() && $('gate').hidden) { drawAll(); if (openId && techById(openId)) drawTech(); }
+ else if (!P() && $('gate').hidden) showGate();
+ if (tOpen) tDraw();
+}
+function boot() {
+ if (booted) return; booted = true;
+ $('modeNote').textContent = mode === 'db' ? '記録は Claude のサーバーに保存され、この ページを使える どの端末でも そろいます。パスは 自分の画面を分けるためのものです。' : 'この画面では、記録は この端末の中だけに保存されます。パスは 自分の画面を分けるためのものです。';
+ setReady(true, '');
+ let id = null; try { id = sessionStorage.getItem(SKEY); } catch (e) {}
+ const p = id && S.players.find(q => q.id === id);
+ if (p) { S.cur = p.id; $('gate').hidden = true; document.body.classList.remove('locked'); go(['home', 'waza', 'log', 'set'].includes(bootD.tab) ? bootD.tab : 'home'); }
+ else showGate();
+ if (mode === 'local' && !canStore) toast('この画面では記録を保存できません。先生メニューの「ファイルに保存」でのこしてください。');
+}
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+function tryReady() {
+ if (!gotP || !gotM || booted) return;
+ clearTimeout(waitT);
+ const local = load();
+ if (!S.players.length && !metaExists && (local.players.length || local.custom.length)) {
+  migrate(local); S.players = local.players; S.custom = local.custom; S.teacher = local.teacher || null; S.regLock = !!local.regLock; S.sheet = local.sheet || {id: '', tab: ''}; S.sv = 2;
+  save();
+  try { localStorage.setItem(KEY + '-moved', JSON.stringify(local)); localStorage.removeItem(KEY); } catch (e) {}
+  setTimeout(() => toast('この端末にあった記録を、どの端末でも見られる場所にうつしました。'), 400);
+ }
+ boot();
+}
+function goLocal(why) {
+ if (booted) return; mode = 'local'; S = load(); migrate(S); save(); boot();
+ if (why) $('gMsg').textContent = why;
+}
+let waitT = setTimeout(() => goLocal('記録のサーバーにつながらないので、この端末だけで使います。'), 12000);
+function startDb(db) {
+ if (booted) return;
+ if (!db) { clearTimeout(waitT); goLocal(''); return; }
+ DB = db; mode = 'db'; S = fresh(); S.sv = 2;
+ db.collection('players').onSnapshot(snap => {
+  snap.docChanges().forEach(ch => {
+   const id = ch.doc.id, path = 'players/' + id;
+   if (ch.type === 'removed') { S.players = S.players.filter(q => q.id !== id); delete synced[path]; return; }
+   const body = clone(ch.doc.data() || {}); synced[path] = JSON.stringify(body);
+   const obj = Object.assign({rec: {}, sent: {}}, body, {id});
+   const i = S.players.findIndex(q => q.id === id);
+   if (i >= 0) S.players[i] = obj; else S.players.push(obj);
+  });
+  if (!snap.metadata.fromCache && !gotP) { gotP = true; tryReady(); }
+  refresh();
+ }, e => { if (!booted) { clearTimeout(waitT); goLocal('記録のサーバーにつながらないので、この端末だけで使います。'); } else toast('記録の読みこみが止まりました。ページを開き直してください。'); });
+ db.doc('meta/app').onSnapshot(snap => {
+  if (snap.exists) {
+   const m = clone(snap.data()); synced['meta/app'] = JSON.stringify(m); metaExists = true;
+   S.custom = Array.isArray(m.custom) ? m.custom : []; S.teacher = m.teacher || null; S.regLock = !!m.regLock; S.sheet = m.sheet || {id: '', tab: ''}; S.sv = m.sv || 2;
+  }
+  if (!snap.metadata.fromCache && !gotM) { gotM = true; tryReady(); }
+  refresh();
+ }, () => {});
+}
+function start(d) {
+ bootD = d || {}; gateDraw();
+ setReady(false, '記録を よみこんでいます…');
+ (self.claude?.use ? self.claude.use('db') : Promise.resolve(null)).then(startDb).catch(() => startDb(null));
+}
+h?.snapshot?.(() => ({tab}));
+h?.ready ? h.ready(start) : start(h?.data ?? {});
+}
+</script>
+</body>
+</html>
