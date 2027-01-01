@@ -1,12 +1,13 @@
 /**
- * なわとび わざずかん：記録の置き場（Google Apps Script）
- * このスプレッドシートの「拡張機能 > Apps Script」に貼りつけて、ウェブアプリとして公開します。
- * 子どもの記録は「_players」タブ、先生の設定は「_config」タブに入ります（手で書きかえないでください）。
- * できたことは「わざ記録」タブにも1行ずつ足されます。
+ * Nawatobi Wazazukan - record store (Google Apps Script)
+ * Paste all of this into the spreadsheet's Extensions > Apps Script,
+ * then deploy as a web app (Execute as: Me, Who has access: Anyone).
+ * Kids' records go to the hidden "_players" tab, settings to "_config".
+ * This file uses only ASCII letters on purpose, so copying cannot break it.
  */
-var P_SHEET = '_players', C_SHEET = '_config', LOG_SHEET = 'わざ記録';
+var P_SHEET = '_players', C_SHEET = '_config', LOG_SHEET = '\u308f\u3056\u8a18\u9332';
 var P_HEAD = ['id', 'name', 'key', 'salt', 'hash', 'data', 'updated'];
-var LOG_HEAD = ['できた日', 'なまえ', '技', 'けいとう', 'レベル', 'できたこと', 'ポイント', 'あいぼうの段階', '送った日時'];
+var LOG_HEAD = ['\u3067\u304d\u305f\u65e5', '\u306a\u307e\u3048', '\u6280', '\u3051\u3044\u3068\u3046', '\u30ec\u30d9\u30eb', '\u3067\u304d\u305f\u3053\u3068', '\u30dd\u30a4\u30f3\u30c8', '\u3042\u3044\u307c\u3046\u306e\u6bb5\u968e', '\u9001\u3063\u305f\u65e5\u6642'];
 var TOKEN_SEC = 21600;
 
 function doGet() { return out_({ok: true, app: 'wazazukan'}); }
@@ -39,7 +40,7 @@ function hash_(salt, pin) { return hex_(Utilities.computeDigest(Utilities.Digest
 function salt_() { return Utilities.getUuid().replace(/-/g, '').slice(0, 16); }
 function pinOk_(pin, re) { return typeof pin === 'string' && re.test(pin); }
 
-// ---- 設定 ----
+// ----
 function cfg_() {
   var s = sheet_(C_SHEET, ['key', 'value'], true), v = s.getDataRange().getValues(), o = {};
   for (var i = 1; i < v.length; i++) { try { o[v[i][0]] = JSON.parse(v[i][1]); } catch (x) {} }
@@ -51,7 +52,7 @@ function setCfg_(k, val) {
   s.appendRow([k, JSON.stringify(val)]);
 }
 
-// ---- 人 ----
+// ----
 function rows_() {
   var s = sheet_(P_SHEET, P_HEAD, true), v = s.getDataRange().getValues(), out = [];
   for (var i = 1; i < v.length; i++) if (v[i][0]) out.push({row: i + 1, id: String(v[i][0]), name: String(v[i][1]), key: String(v[i][2]), salt: String(v[i][3] || ''), hash: String(v[i][4] || ''), data: v[i][5]});
@@ -86,13 +87,13 @@ function cleanData_(d) {
   return JSON.stringify({buddy: str_(d.buddy, 12), rec: rec, sent: sent, best: Math.max(0, Math.min(77, d.best | 0)), carry: Math.max(0, d.carry | 0)});
 }
 
-// ---- 合いことば（トークン） ----
+// ----
 function newTok_(o) { var t = Utilities.getUuid().replace(/-/g, ''); CacheService.getScriptCache().put('tok_' + t, JSON.stringify(o), TOKEN_SEC); return t; }
 function tok_(t) { if (typeof t !== 'string' || !/^[a-f0-9]{32}$/.test(t)) return null; var v = CacheService.getScriptCache().get('tok_' + t); return v ? JSON.parse(v) : null; }
 function canEdit_(t, id) { var o = tok_(t); return !!o && (o.kind === 't' || (o.kind === 'p' && o.id === id)); }
 function isT_(t) { var o = tok_(t); return !!o && o.kind === 't'; }
 
-// ---- まちがい回数 ----
+// ----
 function locked_(k) { return !!CacheService.getScriptCache().get('lock_' + k); }
 function miss_(k) {
   var c = CacheService.getScriptCache(), n = (Number(c.get('miss_' + k)) || 0) + 1;
