@@ -379,7 +379,36 @@ function del(path) {
  qs[path] = (qs[path] || Promise.resolve()).then(() => DB.doc(path).delete()).catch(syncErr);
 }
 const metaOf = () => ({custom: S.custom, teacher: S.teacher || null, regLock: !!S.regLock, sheet: S.sheet, sv: S.sv || 2});
+// ---- 先生のスプレッドシートを置き場にする（ファイル版・公開URL版） ----
+const GAS_URL = '';
+let kTok = null, tTok = null, gChain = Promise.resolve();
+const gsynced = {};
+async function api(op, body) {
+ const ac = new AbortController(), t = setTimeout(() => ac.abort(), 20000);
+ try { const r = await fetch(GAS_URL, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify(Object.assign({op}, body || {})), signal: ac.signal}); return await r.json(); }
+ finally { clearTimeout(t); }
+}
+const gBody = p => ({buddy: p.buddy || '', rec: p.rec || {}, sent: p.sent || {}, best: p.best | 0, carry: p.carry | 0});
+function gNorm(x) { return Object.assign({id: x.id, name: x.name, hasPin: !!x.hasPin}, gBody(x)); }
+function gasSet(list) { S.players = list.map(gNorm); S.players.forEach(p => { gsynced[p.id] = JSON.stringify(gBody(p)); }); }
+function gasFail(r) { toast(r && r.reason === 'token' ? 'しばらく時間がたったので、一度「おわる」を押して 入り直してください。' : '記録を保存できませんでした。通信を確かめてください。'); }
+function gasSave() {
+ S.players.forEach(p => {
+  const body = gBody(p), j = JSON.stringify(body), pj = gsynced[p.id];
+  if (pj === j) return;
+  const prev = pj ? (JSON.parse(pj).rec || {}) : {};
+  const added = entries(p).filter(x => !(prev[x.t.id] && prev[x.t.id][x.m.k])).reverse();
+  const log = added.length ? rowsOf(p, added) : [];
+  gsynced[p.id] = j; const tok = tTok || kTok, id = p.id;
+  gChain = gChain.then(() => api('save', {token: tok, id, data: body, log})).then(r => { if (!r.ok) { if (gsynced[id] === j) delete gsynced[id]; gasFail(r); } }, () => { if (gsynced[id] === j) delete gsynced[id]; gasFail(); });
+ });
+ if (tTok) {
+  const m = JSON.stringify({custom: S.custom, regLock: !!S.regLock});
+  if (m !== gsynced.__meta) { gsynced.__meta = m; const tok = tTok; gChain = gChain.then(() => api('t_meta', {token: tok, custom: S.custom, regLock: !!S.regLock})).then(r => { if (!r.ok) { delete gsynced.__meta; gasFail(r); } }, () => { delete gsynced.__meta; gasFail(); }); }
+ }
+}
 function save() {
+ if (mode === 'gas') { gasSave(); return; }
  if (mode === 'local') { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { canStore = false; } return; }
  if (mode !== 'db') return;
  const ids = new Set();
@@ -625,9 +654,14 @@ let tt; function toast(s) { $('toast').textContent = s; $('toast').hidden = fals
 
 // ---- じぶん ----
 const normName = n => n.trim().replace(/\s+/g, ' ').normalize('NFKC').toLowerCase();
-$('pSave').onclick = () => {
+$('pSave').onclick = async () => {
  const p = P(), n = $('pName').value.trim().replace(/\s+/g, ' ');
  if (!n) { $('pMsg').textContent = 'なまえを入れてください。'; return; }
+ if (mode === 'gas' && n !== p.name) {
+  $('pMsg').textContent = '保存しています…';
+  const r = await api('save', {token: kTok, id: p.id, name: n}).catch(() => null);
+  if (!r || !r.ok) { $('pMsg').textContent = r && r.reason === 'taken' ? 'その なまえは ほかの人が使っています。' : 'なまえを保存できませんでした。'; return; }
+ }
  if (S.players.some(q => q.id !== p.id && normName(q.name) === normName(n))) { $('pMsg').textContent = 'その なまえは ほかの人が使っています。'; return; }
  p.name = n; p.buddy = $('pBuddy').value.trim(); save(); drawAll(); $('pMsg').textContent = '保存しました。';
 };
@@ -635,6 +669,7 @@ $('pPinGo').onclick = async () => {
  const a = $('pPinA').value, b = $('pPinB').value;
  if (!/^\d{4}$/.test(a)) { $('pPinMsg').textContent = 'パスは4けたの数字にしてね。'; return; }
  if (a !== b) { $('pPinMsg').textContent = '2つのパスが ちがいます。'; return; }
+ if (mode === 'gas') { const r = await api('setpin', {token: kTok, id: P().id, pin: a}).catch(() => null); if (!r || !r.ok) { $('pPinMsg').textContent = 'パスを変えられませんでした。'; return; } $('pPinA').value = ''; $('pPinB').value = ''; $('pPinMsg').textContent = 'パスを変えました。'; return; }
  const pin = await mkPin(a); P().pin = pin; save(); $('pPinA').value = ''; $('pPinB').value = ''; $('pPinMsg').textContent = 'パスを変えました。';
 };
 
@@ -661,12 +696,13 @@ function showGate() {
  $('tDet').open = false; tClose(); gateDraw();
 }
 function enter(p) {
- S.cur = p.id; save(); try { sessionStorage.setItem(SKEY, p.id); } catch (e) {}
+ S.cur = p.id; save(); if (mode !== 'gas') try { sessionStorage.setItem(SKEY, p.id); } catch (e) {}
  $('gate').hidden = true; document.body.classList.remove('locked'); miss = 0;
  go('home');
 }
 $('gForm').onsubmit = async e => {
  e.preventDefault();
+ if (mode === 'gas') return gasGate();
  if (Date.now() < lockUntil) { $('gMsg').textContent = `まちがいが続いたので、${Math.ceil((lockUntil - Date.now()) / 1000)}秒まってね。`; return; }
  if (gMode === 'login') {
   const n = $('gName').value.trim().replace(/\s+/g, ' '), pin = $('gPin').value;
@@ -692,18 +728,60 @@ $('gForm').onsubmit = async e => {
  if (!p) { p = {id: uid('p'), name: gNew.n, buddy: '', rec: {}, sent: {}}; S.players.push(p); }
  p.pin = pin; save(); enter(p);
 };
+async function gasGate() {
+ const say = t => { $('gMsg').textContent = t; };
+ if (gMode === 'login') {
+  const n = $('gName').value.trim().replace(/\s+/g, ' '), pin = $('gPin').value;
+  if (!n) return say('なまえを入れてね。');
+  if (!/^\d{4}$/.test(pin)) return say('パスは4けたの数字だよ。');
+  setReady(false, 'たしかめています…');
+  const r = await api('login', {name: n, pin}).catch(() => null); setReady(true, '');
+  if (!r) return say('つながりませんでした。通信を確かめてね。');
+  if (r.ok) return gasEnter(r);
+  if (r.reason === 'wrong') { $('gPin').value = ''; return say('なまえか パスが ちがいます。'); }
+  if (r.reason === 'locked') return say('まちがいが続いたので、30秒まってね。');
+  if (r.reason === 'notfound' && r.regLock) return say('その なまえは 見つかりません。はじめての人は、先生に登録してもらってね。');
+  if (r.reason === 'notfound' || r.reason === 'setpin') {
+   gNew = {n, pin}; gMode = 'new';
+   $('gHello').textContent = r.reason === 'setpin' ? `${r.name || n} さん、あたらしいパスを決めよう。` : `はじめての人？「${n}」で はじめるよ。なまえを まちがえていないか 確かめてね。`;
+   say(''); gateDraw(); $('gPin2').focus(); return;
+  }
+  return say('うまく いきませんでした。もう一度ためしてね。');
+ }
+ if ($('gPin2').value !== gNew.pin) { $('gPin2').value = ''; return say('さっきのパスと ちがいます。もう一度入れてね。'); }
+ setReady(false, '登録しています…');
+ const r = await api('register', {name: gNew.n, pin: gNew.pin}).catch(() => null); setReady(true, '');
+ if (!r) return say('つながりませんでした。通信を確かめてね。');
+ if (r.ok) return gasEnter(r);
+ if (r.reason === 'exists') return say('その なまえは もう使われています。もどって パスを入れてね。');
+ if (r.reason === 'closed') return say('はじめての人は、先生に登録してもらってね。');
+ if (r.reason === 'locked') return say('まちがいが続いたので、30秒まってね。');
+ say('うまく いきませんでした。もう一度ためしてね。');
+}
+function gasEnter(r) { kTok = r.token; gasSet([r.player]); try { sessionStorage.setItem(SKEY, JSON.stringify({t: r.token})); } catch (e) {} enter(S.players[0]); }
+function gasLeave() { if (mode === 'gas') { kTok = null; S.players = []; } }
 $('gBack').onclick = () => { gMode = 'login'; gNew = null; $('gMsg').textContent = ''; $('gPin').value = ''; gateDraw(); };
-let idleT; const idle = () => { clearTimeout(idleT); idleT = setTimeout(() => { if (P() && $('gate').hidden) { try { sessionStorage.removeItem(SKEY); } catch (e) {} S.cur = null; save(); closeDlg(); showGate(); $('gMsg').textContent = 'しばらく さわらなかったので、とじました。'; } }, 5 * 60 * 1000); };
+let idleT; const idle = () => { clearTimeout(idleT); idleT = setTimeout(() => { if (P() && $('gate').hidden) { try { sessionStorage.removeItem(SKEY); } catch (e) {} S.cur = null; save(); gasLeave(); closeDlg(); showGate(); $('gMsg').textContent = 'しばらく さわらなかったので、とじました。'; } }, 5 * 60 * 1000); };
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, idle, true); idle();
-$('logout').onclick = () => { try { sessionStorage.removeItem(SKEY); } catch (e) {} S.cur = null; save(); closeDlg(); showGate(); };
+$('logout').onclick = () => { try { sessionStorage.removeItem(SKEY); } catch (e) {} S.cur = null; save(); gasLeave(); closeDlg(); showGate(); };
 
 // ---- 先生メニュー ----
 let tOpen = false, tAct = null;
-function tClose() { tOpen = false; $('tPanel').hidden = true; $('tLock').hidden = false; $('tPin').value = ''; $('tPin2').value = ''; $('tMsg').textContent = ''; $('tCf').hidden = true; tHint(); }
+function tClose() { if (mode === 'gas' && tTok) { tTok = null; S.players = []; } tOpen = false; $('tPanel').hidden = true; $('tLock').hidden = false; $('tPin').value = ''; $('tPin2').value = ''; $('tMsg').textContent = ''; $('tCf').hidden = true; tHint(); }
 function tHint() { const first = !S.teacher; $('tPin2Box').hidden = !first; $('tHint').textContent = first ? 'はじめに、先生だけが知っているパスを決めてください。' : '先生パスを入れると、パスのリセットや人を消すこと、バックアップができます。'; $('tGo').textContent = first ? '先生パスを決める' : 'ひらく'; }
 $('tGo').onclick = async () => {
  const a = $('tPin').value;
  if (!/^\d{4,8}$/.test(a)) { $('tMsg').textContent = '先生パスは4〜8けたの数字です。'; return; }
+ if (mode === 'gas') {
+  if (!S.teacher && a !== $('tPin2').value) { $('tMsg').textContent = '2つのパスが ちがいます。'; return; }
+  $('tMsg').textContent = 'たしかめています…';
+  const r = await api(S.teacher ? 't_login' : 't_init', {tpin: a}).catch(() => null);
+  if (!r) { $('tMsg').textContent = 'つながりませんでした。'; return; }
+  if (!r.ok) { $('tPin').value = ''; if (r.reason === 'exists') { S.teacher = {}; tHint(); } $('tMsg').textContent = r.reason === 'locked' ? 'まちがいが続いたので、30秒まってください。' : r.reason === 'exists' ? '先生パスは もう決まっています。先生パスを入れてください。' : '先生パスが ちがいます。'; return; }
+  tTok = r.token; S.teacher = {}; S.custom = r.custom || []; S.regLock = !!r.regLock; gasSet(r.players || []);
+  gsynced.__meta = JSON.stringify({custom: S.custom, regLock: !!S.regLock});
+  $('tMsg').textContent = ''; tOpen = true; $('tLock').hidden = true; $('tPanel').hidden = false; tDraw(); return;
+ }
  if (!S.teacher) {
   if (a !== $('tPin2').value) { $('tMsg').textContent = '2つのパスが ちがいます。'; return; }
   S.teacher = await mkPin(a); save();
@@ -722,7 +800,7 @@ $('custList').onclick = e => {
 function tDraw() {
  custDraw();
  $('tReg').checked = !!S.regLock;
- $('tList').innerHTML = S.players.length ? S.players.map(p => { const c = calc(p); return `<div class="item"><span class="t">${esc(p.name)}<br><span class="tag">技 ${c.got}・しんか ${c.st + 1}${p.pin ? '' : '・パスまだ'}</span></span><button type="button" data-rs="${esc(p.id)}">パスをリセット</button><button type="button" data-dl="${esc(p.id)}">消す</button></div>`; }).join('') : '<p class="note">まだ だれも登録していません。</p>';
+ $('tList').innerHTML = S.players.length ? S.players.map(p => { const c = calc(p); return `<div class="item"><span class="t">${esc(p.name)}<br><span class="tag">技 ${c.got}・しんか ${c.st + 1}${p.pin || p.hasPin ? '' : '・パスまだ'}</span></span><button type="button" data-rs="${esc(p.id)}">パスをリセット</button><button type="button" data-dl="${esc(p.id)}">消す</button></div>`; }).join('') : '<p class="note">まだ だれも登録していません。</p>';
 }
 $('tList').onclick = e => {
  const r = e.target.closest('[data-rs]'), d = e.target.closest('[data-dl]'); if (!tOpen || (!r && !d)) return;
@@ -732,10 +810,19 @@ $('tList').onclick = e => {
  $('tCf').hidden = false;
 };
 $('tReg').onchange = () => { if (!tOpen) return; S.regLock = $('tReg').checked; save(); $('tMsg2').textContent = S.regLock ? '新しい人は、先生メニューからだけ登録できます。' : 'はじめての人も、はじめの画面から登録できます。'; };
-$('tAdd').onclick = () => { if (!tOpen) return; const n = $('tNew').value.trim().replace(/\s+/g, ' '); if (!n) { $('tMsg2').textContent = 'なまえを入れてください。'; return; } if (S.players.some(q => normName(q.name) === normName(n))) { $('tMsg2').textContent = 'その なまえは もういます。'; return; } S.players.push({id: uid('p'), name: n, buddy: '', rec: {}, sent: {}}); save(); $('tNew').value = ''; $('tMsg2').textContent = `${n} さんを登録しました。はじめて入るときに パスを決めます。`; tDraw(); };
+$('tAdd').onclick = async () => { if (!tOpen) return; const n = $('tNew').value.trim().replace(/\s+/g, ' '); if (!n) { $('tMsg2').textContent = 'なまえを入れてください。'; return; }
+ if (mode === 'gas') { const r = await api('t_add', {token: tTok, name: n}).catch(() => null); if (!r || !r.ok) { $('tMsg2').textContent = r && r.reason === 'taken' ? 'その なまえは もういます。' : '登録できませんでした。'; return; } const q = gNorm(r.player); S.players.push(q); gsynced[q.id] = JSON.stringify(gBody(q)); $('tNew').value = ''; $('tMsg2').textContent = `${n} さんを登録しました。はじめて入るときに パスを決めます。`; tDraw(); return; } if (S.players.some(q => normName(q.name) === normName(n))) { $('tMsg2').textContent = 'その なまえは もういます。'; return; } S.players.push({id: uid('p'), name: n, buddy: '', rec: {}, sent: {}}); save(); $('tNew').value = ''; $('tMsg2').textContent = `${n} さんを登録しました。はじめて入るときに パスを決めます。`; tDraw(); };
 $('tCfNo').onclick = () => { tAct = null; $('tCf').hidden = true; };
-$('tCfGo').onclick = () => {
+$('tCfGo').onclick = async () => {
  if (!tAct || !tOpen) return; const p = S.players.find(q => q.id === tAct.id);
+ if (mode === 'gas' && p) {
+  const a = tAct; tAct = null; $('tCf').hidden = true;
+  const r = await api(a.kind === 'rs' ? 't_reset' : 't_delete', {token: tTok, id: p.id}).catch(() => null);
+  if (!r || !r.ok) { $('tMsg2').textContent = 'できませんでした。もう一度ためしてください。'; return; }
+  if (a.kind === 'rs') { p.hasPin = false; $('tMsg2').textContent = `${p.name} さんのパスをリセットしました。`; }
+  else { S.players = S.players.filter(q => q.id !== p.id); delete gsynced[p.id]; $('tMsg2').textContent = `${p.name} さんを消しました。`; }
+  tDraw(); return;
+ }
  if (p) { if (tAct.kind === 'rs') { delete p.pin; $('tMsg2').textContent = `${p.name} さんのパスをリセットしました。`; } else { S.players = S.players.filter(q => q.id !== p.id); $('tMsg2').textContent = `${p.name} さんを消しました。`; } save(); }
  tAct = null; $('tCf').hidden = true; tDraw();
 };
@@ -858,7 +945,13 @@ $('bkLoad').onchange = async () => {
  $('bkLoad').value = '';
 };
 $('bkNo').onclick = () => { bkPend = null; $('bkCf').hidden = true; };
-$('bkGo').onclick = () => { if (!bkPend || !tOpen) return; const t = S.teacher; migrate(bkPend); S = bkPend; if (!S.teacher) S.teacher = t; S.cur = null; bkPend = null; save(); $('bkCf').hidden = true; tDraw(); $('bkMsg').textContent = '読みこみました。'; };
+$('bkGo').onclick = async () => { if (!bkPend || !tOpen) return;
+ if (mode === 'gas') {
+  const x = bkPend; bkPend = null; $('bkCf').hidden = true; migrate(x);
+  const r = await api('t_import', {token: tTok, players: x.players.map(p => Object.assign({id: p.id, name: p.name}, gBody(p)))}).catch(() => null);
+  if (!r || !r.ok) { $('bkMsg').textContent = '読みこめませんでした。'; return; }
+  gasSet(x.players); S.custom = x.custom || []; S.regLock = !!x.regLock; save(); tDraw(); $('bkMsg').textContent = '読みこみました。'; return;
+ } const t = S.teacher; migrate(bkPend); S = bkPend; if (!S.teacher) S.teacher = t; S.cur = null; bkPend = null; save(); $('bkCf').hidden = true; tDraw(); $('bkMsg').textContent = '読みこみました。'; };
 
 // ---- はじめる ----
 const h = self.claude?.hot;
@@ -872,8 +965,11 @@ function refresh() {
 }
 function boot() {
  if (booted) return; booted = true;
- $('modeNote').textContent = mode === 'db' ? '記録は Claude のサーバーに保存され、この ページを使える どの端末でも そろいます。パスは 自分の画面を分けるためのものです。' : 'この画面では、記録は この端末の中だけに保存されます。パスは 自分の画面を分けるためのものです。';
+ $('modeNote').textContent = mode === 'gas' ? '記録は 先生のGoogleスプレッドシートに保存され、どの端末や ブラウザからでも そろいます。パスは 自分の画面を分けるためのものです。' : mode === 'db' ? '記録は Claude のサーバーに保存され、この ページを使える どの端末でも そろいます。パスは 自分の画面を分けるためのものです。' : 'この画面では、記録は この端末の中だけに保存されます。パスは 自分の画面を分けるためのものです。';
  setReady(true, '');
+ const ia = FILEV && mode === 'local' && inApp();
+ if (ia) { $('inAppNote').hidden = false; $('inAppNote').textContent = `いま ${ia} の中で開いています。ここで入れた記録は、ほかのブラウザでは見られません。右上や下のメニューから「Safariで開く」（Androidは「ブラウザで開く」）をえらんで、いつも同じブラウザで使ってね。`; }
+ if (mode === 'gas') $('fileNote').textContent = '記録は 先生のGoogleスプレッドシートに保存されます。できたことは「わざ記録」タブにも自動で1行ずつ入ります。';
  let id = null; try { id = sessionStorage.getItem(SKEY); } catch (e) {}
  const p = id && S.players.find(q => q.id === id);
  if (p) { S.cur = p.id; $('gate').hidden = true; document.body.classList.remove('locked'); go(['home', 'waza', 'log', 'set'].includes(bootD.tab) ? bootD.tab : 'home'); }
@@ -924,11 +1020,21 @@ function startDb(db) {
  }, () => {});
 }
 function inApp() { const u = navigator.userAgent || ''; return /\bLine\//i.test(u) ? 'LINE' : /Instagram/i.test(u) ? 'Instagram' : /FBAN|FBAV/i.test(u) ? 'Facebook' : ''; }
+async function startGas() {
+ mode = 'gas'; S = fresh(); S.sv = 2;
+ try {
+  const r = await api('init'); if (!r || !r.ok) throw 0;
+  S.custom = r.custom || []; S.regLock = !!r.regLock; S.teacher = r.hasTeacher ? {} : null;
+  let sv = null; try { sv = JSON.parse(sessionStorage.getItem(SKEY) || 'null'); } catch (e) {}
+  if (sv && sv.t) { const m = await api('me', {token: sv.t}).catch(() => null); if (m && m.ok) { kTok = sv.t; gasSet([m.player]); try { sessionStorage.setItem(SKEY, m.player.id); } catch (e) {} } }
+  boot();
+  if (kTok) try { sessionStorage.setItem(SKEY, JSON.stringify({t: kTok})); } catch (e) {}
+ } catch (e) { mode = 'wait'; goLocal('記録の置き場に つながらないので、この端末だけで使います。'); }
+}
 function start(d) {
  bootD = d || {}; gateDraw();
- const ia = FILEV && inApp();
- if (ia) { $('inAppNote').hidden = false; $('inAppNote').textContent = `いま ${ia} の中で開いています。ここで入れた記録は、ほかのブラウザでは見られません。右上や下のメニューから「Safariで開く」（Androidは「ブラウザで開く」）をえらんで、いつも同じブラウザで使ってね。`; }
  setReady(false, '記録を よみこんでいます…');
+ if (FILEV && GAS_URL) { clearTimeout(waitT); startGas(); return; }
  (self.claude?.use ? self.claude.use('db') : Promise.resolve(null)).then(startDb).catch(() => startDb(null));
 }
 h?.snapshot?.(() => ({tab}));
