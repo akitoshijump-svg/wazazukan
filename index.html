@@ -327,7 +327,7 @@ const famCol = g => (FAMS.find(f => f[0] === g) || FAMS[5])[2];
 const MARKS = [
  {k:1, t:'はじめて跳べた', s:'はじめて'},
  {k:2, t:'3回に1回くらい跳べる', s:'3回に1回'},
- {k:3, t:'いつでも跳べる（3回連続）', s:'いつでも'},
+ {k:3, t:'いつでも跳べる（3回やって3回とも成功）', s:'いつでも'},
  {k:4, t:'左右反対でも跳べる', s:'左右反対', bonus:1},
  {k:5, t:'うしろでも跳べる', s:'うしろ', bonus:1}];
 const FORMS = [
@@ -587,7 +587,7 @@ function drawSet() {
  if (af !== $('pName')) $('pName').value = p.name; if (af !== $('pBuddy')) $('pBuddy').value = p.buddy || '';
  if (af !== $('shId')) $('shId').value = S.sheet.id || ''; if (af !== $('shTab')) $('shTab').value = S.sheet.tab || '';
  const un = unsent(p).length; $('shSend').textContent = un ? `まだの記録を送る（${un}件）` : 'まだの記録を送る'; $('shSend').disabled = !un;
- $('rules').innerHTML = `<p style="margin:0 0 8px">技ごとに5つのチェックがあります。もとになる点は「レベル＋1」（レベル0.5は2）。「はじめて跳べた」はその半分、「3回に1回」「左右反対」「うしろ」は1つ分、「いつでも（3回連続）」は3つ分です。例：Lv3の技なら はじめて2・3回に1回4・いつでも12・左右反対4・うしろ4ポイント。しんかは全部で78。7つのすがたに それぞれ11のしんかがあり、さいごが78番目です。</p><div class="list">${FORMS.map((f, i) => `<div class="item"><span class="k">しんか${i * 11 + 1}〜${i * 11 + 11}</span><span class="t">${f.n}</span><span class="tag">${PTS[i * 11]}ポイントから</span></div>`).join('')}<div class="item"><span class="k">しんか78</span><span class="t">${STAGES[77].n}</span><span class="tag">${PTS[77]}ポイント</span></div></div><p class="note">しんか23（はねまる）から、いちばんポイントが多いけいとうの色になります。</p>`;
+ $('rules').innerHTML = `<p style="margin:0 0 8px">技ごとに5つのチェックがあります。もとになる点は「レベル＋1」（レベル0.5は2）。「はじめて跳べた」はその半分、「3回に1回」「左右反対」「うしろ」は1つ分、「いつでも（3回やって3回とも成功）」は3つ分です。例：Lv3の技なら はじめて2・3回に1回4・いつでも12・左右反対4・うしろ4ポイント。しんかは全部で78。7つのすがたに それぞれ11のしんかがあり、さいごが78番目です。</p><div class="list">${FORMS.map((f, i) => `<div class="item"><span class="k">しんか${i * 11 + 1}〜${i * 11 + 11}</span><span class="t">${f.n}</span><span class="tag">${PTS[i * 11]}ポイントから</span></div>`).join('')}<div class="item"><span class="k">しんか78</span><span class="t">${STAGES[77].n}</span><span class="tag">${PTS[77]}ポイント</span></div></div><p class="note">しんか23（はねまる）から、いちばんポイントが多いレベルの色になります。</p>`;
 }
 function drawAll() { if (!P()) return; const c = drawHero(); drawHome(c); drawGal(c); if (tab === 'waza') drawWaza(); if (tab === 'log') drawLog(); if (tab === 'set') drawSet(); lastStage = c.st; }
 function go(t) {
