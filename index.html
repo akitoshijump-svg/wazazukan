@@ -218,7 +218,6 @@ details summary{cursor:pointer;font-weight:800;min-height:44px;display:flex;alig
  <div class="chips" id="famChips"></div>
  <div class="filters">
   <input class="q" id="q" type="search" placeholder="技の名前でさがす（例: TJ）" aria-label="技の名前でさがす">
-  <select id="fLv" aria-label="レベル"></select>
   <select id="fSt" aria-label="ようす">
    <option value="">ぜんぶ</option><option value="yet">まだ</option><option value="got">できた</option><option value="any">いつでもまで</option>
   </select>
@@ -321,6 +320,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const BASE = JSON.parse($('baseData').textContent);
 const LVCOL = ['#8bb84a', '#3fae6a', '#12a99a', '#2f8bff', '#5a6cf0', '#8a5cf6', '#c86ad0', '#f0436a', '#ff7a2f'];
 const FAMS = [[1,'1重系','#ff7a2f'],[2,'2重系','#2f8bff'],[3,'3重系','#12a99a'],[4,'4重系','#8a5cf6'],[5,'5重系','#f0436a'],[9,'その他','#c86ad0']];
+const lvB = l => Math.min(8, Math.max(0, Math.floor(Number(l) || 0)));
+const lvCol = l => LVCOL[lvB(l)];
 const famName = g => (FAMS.find(f => f[0] === g) || FAMS[5])[1];
 const famCol = g => (FAMS.find(f => f[0] === g) || FAMS[5])[2];
 const MARKS = [
@@ -433,16 +434,16 @@ function calc(p) {
  T.forEach(t => {
   const r = p.rec[t.id] || {}, f = fam[t.g] || fam[9];
   f.all++;
-  const lk = Math.min(8, Math.max(0, Math.floor(Number(t.l) || 0))), lb = lvs[lk] || (lvs[lk] = {got:0, all:0}); lb.all++;
+  const lk = lvB(t.l), lb = lvs[lk] || (lvs[lk] = {got:0, all:0, pts:0}); lb.all++;
   let tp = 0; MARKS.forEach(m => { if (r[m.k]) tp += mPt(t.l, m.k); });
-  pts += tp; f.pts += tp;
+  pts += tp; f.pts += tp; lb.pts += tp;
   if (r[1]) { got++; f.got++; lb.got++; if (top === null || t.l > top) top = t.l; }
   if (r[3]) any++;
  });
  pts += p.carry | 0;
  let st = 0; STAGES.forEach((s, i) => { if (pts >= s.p) st = i; });
  if ((p.best | 0) > st) st = p.best | 0; else p.best = st;
- let tokui = null, best = 0; FAMS.forEach(f => { if (fam[f[0]].pts > best) { best = fam[f[0]].pts; tokui = f[0]; } });
+ let tokui = null, best = 0; Object.keys(lvs).forEach(k => { if (lvs[k].pts > best) { best = lvs[k].pts; tokui = +k; } });
  return {pts, got, any, top, st, fam, lvs, tokui, total:T.length};
 }
 function migrate(x) { if (x.sv === 2) return; const keep = S; S = x; x.players.forEach(p => { p.carry = 0; }); x.players.forEach(p => { const o = oldPts(p), n = calc(p).pts; if (o > n) p.carry = o - n; }); x.sv = 2; S = keep; }
@@ -520,11 +521,11 @@ function star(cx, cy, r, fill, ink) {
  return `<path d="${d}Z" fill="${fill}" stroke="${ink}" stroke-width="2.5" stroke-linejoin="round"/>`;
 }
 const BASECOL = '#ffb347';
-const buddyCol = c => STAGES[c.st].f >= 2 && c.tokui ? famCol(c.tokui) : BASECOL;
+const buddyCol = c => STAGES[c.st].f >= 2 && c.tokui !== null ? LVCOL[c.tokui] : BASECOL;
 const buddyName = (p, c) => p.buddy ? p.buddy : STAGES[c.st].n;
 
 // ---- 画面 ----
-let tab = 'home', fam = 0, lastStage = null;
+let tab = 'home', fam = -1, lastStage = null;
 function drawHero() {
  const p = P(), c = calc(p);
  $('buddy').innerHTML = buddySvg(c.st, buddyCol(c), 1);
@@ -539,7 +540,7 @@ function drawHero() {
  return c;
 }
 function card(t, p) {
- const r = p.rec[t.id] || {}, col = famCol(t.g);
+ const r = p.rec[t.id] || {}, col = lvCol(t.l);
  const dots = MARKS.map(m => `<i class="${r[m.k] ? 'on' : ''} ${m.bonus ? 'bn' : ''}" style="${r[m.k] ? 'background:' + col : ''}" title="${esc(m.s)}"></i>`).join('');
  return `<button class="wz ${r[1] ? 'got' : ''}" data-t="${esc(t.id)}" style="${r[1] ? 'color:' + col : ''}"><span class="lv" style="background:${col}">${esc(famName(t.g))}・${lvTxt(t.l)}</span><span class="nm" style="color:var(--ink)">${esc(t.n)}</span><span class="dots" aria-label="${esc(MARKS.filter(m => r[m.k]).map(m => m.s).join('、') || 'まだ')}">${dots}</span></button>`;
 }
@@ -553,14 +554,13 @@ function drawHome(c) {
  const un = unsent(p).length;
  $('remind').hidden = FILEV || un < 10;
  $('remind').textContent = `まだスプレッドシートに送っていない記録が ${un}件あります。スプレッドシートにも「せってい」から送っておくと、あとから見返せるよ。`;
- $('tokui').textContent = c.tokui ? `とくいなけいとう：${famName(c.tokui)}（いちばんポイントが多い。しんか23から あいぼうの色になります）` : '';
+ $('tokui').textContent = c.tokui !== null ? `とくいなレベル：レベル${c.tokui}（いちばんポイントが多い。しんか23から あいぼうの色になります）` : '';
 }
-function row(e) { return `<div class="item"><span class="d">${esc(e.d.replace(/-/g, '/'))}</span><span class="t" style="border-left:5px solid ${famCol(e.t.g)};padding-left:8px">${esc(e.t.n)}</span><span class="k">${esc(e.m.s)}</span></div>`; }
+function row(e) { return `<div class="item"><span class="d">${esc(e.d.replace(/-/g, '/'))}</span><span class="t" style="border-left:5px solid ${lvCol(e.t.l)};padding-left:8px">${esc(e.t.n)}</span><span class="k">${esc(e.m.s)}</span></div>`; }
 function drawWaza() {
- const p = P(), q = $('q').value.trim().toLowerCase().replace(/\s+/g, ''), lv = $('fLv').value, st = $('fSt').value;
+ const p = P(), q = $('q').value.trim().toLowerCase().replace(/\s+/g, ''), st = $('fSt').value;
  const list = techs().filter(t => {
-  if (fam && t.g !== fam) return false;
-  if (lv !== '' && String(t.l) !== lv) return false;
+  if (fam >= 0 && lvB(t.l) !== fam) return false;
   const r = p.rec[t.id] || {};
   if (st === 'yet' && r[1]) return false; if (st === 'got' && !r[1]) return false; if (st === 'any' && !r[3]) return false;
   if (q && !t.n.toLowerCase().replace(/\s+/g, '').includes(q)) return false;
@@ -598,10 +598,9 @@ function go(t) {
  drawAll(); scrollTo(0, 0);
 }
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => go(b.dataset.go));
-$('famChips').innerHTML = [[0, 'ぜんぶ', '']].concat(FAMS).map(f => `<button data-f="${f[0]}" aria-pressed="${f[0] === 0}">${f[1]}</button>`).join('');
+$('famChips').innerHTML = [[-1, 'ぜんぶ']].concat([0, 1, 2, 3, 4, 5, 6, 7, 8].map(k => [k, 'レベル' + k])).map(f => `<button data-f="${f[0]}" aria-pressed="${f[0] === -1}">${f[1]}</button>`).join('');
 $('famChips').onclick = e => { const b = e.target.closest('button'); if (!b) return; fam = +b.dataset.f; $('famChips').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); drawWaza(); };
-$('fLv').innerHTML = '<option value="">レベル ぜんぶ</option>' + LEVELS.map(l => `<option value="${l}">${lvTxt(l)}</option>`).join('');
-$('q').oninput = drawWaza; $('fLv').onchange = drawWaza; $('fSt').onchange = drawWaza;
+$('q').oninput = drawWaza; $('fSt').onchange = drawWaza;
 
 // ---- 技のシート ----
 let openId = null;
@@ -792,7 +791,7 @@ $('tGo').onclick = async () => {
  tOpen = true; $('tLock').hidden = true; $('tPanel').hidden = false; tDraw();
 };
 $('tClose').onclick = () => { tClose(); $('tDet').open = false; };
-function custDraw() { $('custList').innerHTML = S.custom.map(t => `<div class="item"><span class="t" style="border-left:5px solid ${famCol(t.g)};padding-left:8px">${esc(t.n)}</span><span class="k">${esc(famName(t.g))}・${lvTxt(t.l)}</span><button type="button" data-cd="${esc(t.id)}">消す</button></div>`).join(''); }
+function custDraw() { $('custList').innerHTML = S.custom.map(t => `<div class="item"><span class="t" style="border-left:5px solid ${lvCol(t.l)};padding-left:8px">${esc(t.n)}</span><span class="k">${esc(famName(t.g))}・${lvTxt(t.l)}</span><button type="button" data-cd="${esc(t.id)}">消す</button></div>`).join(''); }
 let cdArm = null;
 $('custList').onclick = e => {
  const b = e.target.closest('[data-cd]'); if (!b || !tOpen) return;
