@@ -380,7 +380,7 @@ function del(path) {
 }
 const metaOf = () => ({custom: S.custom, teacher: S.teacher || null, regLock: !!S.regLock, sheet: S.sheet, sv: S.sv || 2});
 // ---- 先生のスプレッドシートを置き場にする（ファイル版・公開URL版） ----
-const GAS_URL = '';
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbz1Vogd-1GO5IgznqIm43X4C09u5OuOP6IgS5Ln4Gs3v34SGN6XwOVySboUm0WX5cjL/exec';
 let kTok = null, tTok = null, gChain = Promise.resolve();
 const gsynced = {};
 async function api(op, body) {
