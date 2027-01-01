@@ -149,9 +149,9 @@ details summary{cursor:pointer;font-weight:800;min-height:44px;display:flex;alig
    <div id="tPanel" hidden>
     <p class="note">この端末で使っている人です。パスを忘れた人は「パスをリセット」すると、次に入るときに新しいパスを決められます。</p>
     <div class="list" id="tList"></div>
-    <div class="two" style="margin-top:10px"><div><label for="tNew">先生が登録する（なまえ）</label><input id="tNew" maxlength="20" autocomplete="off"></div><div style="align-self:end"><button id="tAdd" type="button">登録</button></div></div>
+    <div class="two" style="margin-top:10px"><div><label for="tNew">先生が登録する（なまえ）</label><input id="tNew" maxlength="20" autocomplete="off"></div><div><label for="tNewPin">仮のパス（4けた）</label><input id="tNewPin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off"></div></div><div class="row" style="margin-top:6px"><button id="tAdd" type="button">登録</button></div>
     <label class="row" style="margin-top:10px;color:var(--ink)"><input id="tReg" type="checkbox" style="width:24px;min-height:24px"> 新しい人は 先生だけが登録できるようにする</label>
-    <div id="tCf" hidden class="panel" style="margin-top:8px"><p id="tCfTxt" style="margin:0 0 8px"></p><div class="row"><button id="tCfGo" class="main" type="button">はい</button><button id="tCfNo" type="button">やめる</button></div></div>
+    <div id="tCf" hidden class="panel" style="margin-top:8px"><p id="tCfTxt" style="margin:0 0 8px"></p><div id="tCfPinRow" hidden style="margin-bottom:8px"><label for="tCfPin">新しい仮のパス（4けた）</label><input id="tCfPin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off"></div><div class="row"><button id="tCfGo" class="main" type="button">はい</button><button id="tCfNo" type="button">やめる</button></div></div>
     <p class="msg" id="tMsg2"></p>
     <h3 style="font-size:18px;margin-top:14px">新しい技を登録する</h3>
     <p class="note">登録した技は、この端末のみんなの図鑑に入ります。</p>
@@ -718,7 +718,8 @@ $('gForm').onsubmit = async e => {
    else $('gMsg').textContent = 'なまえか パスが ちがいます。';
    return;
   }
-  gNew = {n, pin, id: p ? p.id : null};
+  if (p) { $('gMsg').textContent = `${p.name} さんは まだパスがありません。先生に 仮のパスを 決めてもらってね。`; return; }
+  gNew = {n, pin, id: null};
   if (!p && S.regLock) { gNew = null; $('gMsg').textContent = 'その なまえは 見つかりません。はじめての人は、先生に登録してもらってね。'; return; }
   gMode = 'new';
   $('gHello').textContent = p ? `${p.name} さん、あたらしいパスを決めよう。` : `はじめての人？「${n}」で はじめるよ。なまえを まちがえていないか 確かめてね。`;
@@ -743,9 +744,10 @@ async function gasGate() {
   if (r.reason === 'wrong') { $('gPin').value = ''; return say('なまえか パスが ちがいます。'); }
   if (r.reason === 'locked') return say('まちがいが続いたので、30秒まってね。');
   if (r.reason === 'notfound' && r.regLock) return say('その なまえは 見つかりません。はじめての人は、先生に登録してもらってね。');
-  if (r.reason === 'notfound' || r.reason === 'setpin') {
+  if (r.reason === 'setpin') return say(`${r.name || n} さんは まだパスがありません。先生に 仮のパスを 決めてもらってね。`);
+  if (r.reason === 'notfound') {
    gNew = {n, pin}; gMode = 'new';
-   $('gHello').textContent = r.reason === 'setpin' ? `${r.name || n} さん、あたらしいパスを決めよう。` : `はじめての人？「${n}」で はじめるよ。なまえを まちがえていないか 確かめてね。`;
+   $('gHello').textContent = `はじめての人？「${n}」で はじめるよ。なまえを まちがえていないか 確かめてね。`;
    say(''); gateDraw(); $('gPin2').focus(); return;
   }
   return say('うまく いきませんでした。もう一度ためしてね。');
@@ -802,30 +804,43 @@ $('custList').onclick = e => {
 function tDraw() {
  custDraw();
  $('tReg').checked = !!S.regLock;
- $('tList').innerHTML = S.players.length ? S.players.map(p => { const c = calc(p); return `<div class="item"><span class="t">${esc(p.name)}<br><span class="tag">技 ${c.got}・しんか ${c.st + 1}${p.pin || p.hasPin ? '' : '・パスまだ'}</span></span><button type="button" data-rs="${esc(p.id)}">パスをリセット</button><button type="button" data-dl="${esc(p.id)}">消す</button></div>`; }).join('') : '<p class="note">まだ だれも登録していません。</p>';
+ $('tList').innerHTML = S.players.length ? S.players.map(p => { const c = calc(p); return `<div class="item"><span class="t">${esc(p.name)}<br><span class="tag">技 ${c.got}・しんか ${c.st + 1}${p.pin || p.hasPin ? '' : '・パスまだ'}</span></span><button type="button" data-rs="${esc(p.id)}">パスを決めなおす</button><button type="button" data-dl="${esc(p.id)}">消す</button></div>`; }).join('') : '<p class="note">まだ だれも登録していません。</p>';
 }
 $('tList').onclick = e => {
  const r = e.target.closest('[data-rs]'), d = e.target.closest('[data-dl]'); if (!tOpen || (!r && !d)) return;
  const p = S.players.find(q => q.id === (r || d).dataset[r ? 'rs' : 'dl']); if (!p) return;
  tAct = {kind: r ? 'rs' : 'dl', id: p.id};
- $('tCfTxt').textContent = r ? `「${p.name}」さんのパスをリセットします。次に入るときに 新しいパスを決めます。` : `「${p.name}」さんと その記録を この端末から消します。もとにもどせません。`;
- $('tCf').hidden = false;
+ $('tCfTxt').textContent = r ? `「${p.name}」さんのパスを、先生が決める 新しい仮のパスに変えます。` : `「${p.name}」さんと その記録を 消します。もとにもどせません。`;
+ $('tCfPinRow').hidden = !r; $('tCfPin').value = ''; $('tCf').hidden = false; if (r) $('tCfPin').focus();
 };
 $('tReg').onchange = () => { if (!tOpen) return; S.regLock = $('tReg').checked; save(); $('tMsg2').textContent = S.regLock ? '新しい人は、先生メニューからだけ登録できます。' : 'はじめての人も、はじめの画面から登録できます。'; };
-$('tAdd').onclick = async () => { if (!tOpen) return; const n = $('tNew').value.trim().replace(/\s+/g, ' '); if (!n) { $('tMsg2').textContent = 'なまえを入れてください。'; return; }
- if (mode === 'gas') { const r = await api('t_add', {token: tTok, name: n}).catch(() => null); if (!r || !r.ok) { $('tMsg2').textContent = r && r.reason === 'taken' ? 'その なまえは もういます。' : '登録できませんでした。'; return; } const q = gNorm(r.player); S.players.push(q); gsynced[q.id] = JSON.stringify(gBody(q)); $('tNew').value = ''; $('tMsg2').textContent = `${n} さんを登録しました。はじめて入るときに パスを決めます。`; tDraw(); return; } if (S.players.some(q => normName(q.name) === normName(n))) { $('tMsg2').textContent = 'その なまえは もういます。'; return; } S.players.push({id: uid('p'), name: n, buddy: '', rec: {}, sent: {}}); save(); $('tNew').value = ''; $('tMsg2').textContent = `${n} さんを登録しました。はじめて入るときに パスを決めます。`; tDraw(); };
+$('tAdd').onclick = async () => { if (!tOpen) return; const n = $('tNew').value.trim().replace(/\s+/g, ' '), tp = $('tNewPin').value; if (!n) { $('tMsg2').textContent = 'なまえを入れてください。'; return; }
+ if (!/^\d{4}$/.test(tp)) { $('tMsg2').textContent = '仮のパスを 4けたの数字で入れてください。'; return; }
+ const done = () => { $('tNew').value = ''; $('tNewPin').value = ''; $('tMsg2').textContent = `${n} さんを 仮のパス「${tp}」で登録しました。本人に伝えてください。入ったあと「せってい」で 自分のパスに変えられます。`; tDraw(); };
+ if (mode === 'gas') {
+  const r = await api('t_add', {token: tTok, name: n}).catch(() => null); if (!r || !r.ok) { $('tMsg2').textContent = r && r.reason === 'taken' ? 'その なまえは もういます。' : '登録できませんでした。'; return; }
+  const q = gNorm(r.player); S.players.push(q); gsynced[q.id] = JSON.stringify(gBody(q));
+  const r2 = await api('setpin', {token: tTok, id: q.id, pin: tp}).catch(() => null);
+  if (!r2 || !r2.ok) { $('tMsg2').textContent = `${n} さんは登録しましたが、仮のパスを決められませんでした。「パスを決めなおす」から もう一度ためしてください。`; tDraw(); return; }
+  q.hasPin = true; done(); return;
+ }
+ if (S.players.some(q => normName(q.name) === normName(n))) { $('tMsg2').textContent = 'その なまえは もういます。'; return; }
+ S.players.push({id: uid('p'), name: n, buddy: '', rec: {}, sent: {}, pin: await mkPin(tp)}); save(); done(); };
 $('tCfNo').onclick = () => { tAct = null; $('tCf').hidden = true; };
 $('tCfGo').onclick = async () => {
  if (!tAct || !tOpen) return; const p = S.players.find(q => q.id === tAct.id);
  if (mode === 'gas' && p) {
-  const a = tAct; tAct = null; $('tCf').hidden = true;
-  const r = await api(a.kind === 'rs' ? 't_reset' : 't_delete', {token: tTok, id: p.id}).catch(() => null);
+  const a = tAct, tp = $('tCfPin').value;
+  if (a.kind === 'rs' && !/^\d{4}$/.test(tp)) { $('tMsg2').textContent = '新しい仮のパスを 4けたの数字で入れてください。'; return; }
+  tAct = null; $('tCf').hidden = true;
+  const r = await api(a.kind === 'rs' ? 'setpin' : 't_delete', a.kind === 'rs' ? {token: tTok, id: p.id, pin: tp} : {token: tTok, id: p.id}).catch(() => null);
   if (!r || !r.ok) { $('tMsg2').textContent = 'できませんでした。もう一度ためしてください。'; return; }
-  if (a.kind === 'rs') { p.hasPin = false; $('tMsg2').textContent = `${p.name} さんのパスをリセットしました。`; }
+  if (a.kind === 'rs') { p.hasPin = true; $('tMsg2').textContent = `${p.name} さんのパスを 仮のパス「${tp}」にしました。本人に伝えてください。`; }
   else { S.players = S.players.filter(q => q.id !== p.id); delete gsynced[p.id]; $('tMsg2').textContent = `${p.name} さんを消しました。`; }
   tDraw(); return;
  }
- if (p) { if (tAct.kind === 'rs') { delete p.pin; $('tMsg2').textContent = `${p.name} さんのパスをリセットしました。`; } else { S.players = S.players.filter(q => q.id !== p.id); $('tMsg2').textContent = `${p.name} さんを消しました。`; } save(); }
+ if (p && tAct.kind === 'rs') { const tp = $('tCfPin').value; if (!/^\d{4}$/.test(tp)) { $('tMsg2').textContent = '新しい仮のパスを 4けたの数字で入れてください。'; return; } p.pin = await mkPin(tp); save(); $('tMsg2').textContent = `${p.name} さんのパスを 仮のパス「${tp}」にしました。本人に伝えてください。`; tAct = null; $('tCf').hidden = true; tDraw(); return; }
+ if (p) { if (false) {} else { S.players = S.players.filter(q => q.id !== p.id); $('tMsg2').textContent = `${p.name} さんを消しました。`; } save(); }
  tAct = null; $('tCf').hidden = true; tDraw();
 };
 
