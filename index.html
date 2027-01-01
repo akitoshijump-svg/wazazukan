@@ -433,7 +433,7 @@ function calc(p) {
  T.forEach(t => {
   const r = p.rec[t.id] || {}, f = fam[t.g] || fam[9];
   f.all++;
-  const lk = Math.max(0, Math.floor(Number(t.l) || 0)), lb = lvs[lk] || (lvs[lk] = {got:0, all:0}); lb.all++;
+  const lk = Math.min(8, Math.max(0, Math.floor(Number(t.l) || 0))), lb = lvs[lk] || (lvs[lk] = {got:0, all:0}); lb.all++;
   let tp = 0; MARKS.forEach(m => { if (r[m.k]) tp += mPt(t.l, m.k); });
   pts += tp; f.pts += tp;
   if (r[1]) { got++; f.got++; lb.got++; if (top === null || t.l > top) top = t.l; }
@@ -549,7 +549,7 @@ function drawHome(c) {
  $('nextGrid').innerHTML = yet.slice(0, 6).map(t => card(t, p)).join('') || '<p>ぜんぶ いつでも跳べる！ すごい！</p>';
  const e = entries(p).slice(0, 6);
  $('recent').innerHTML = e.length ? e.map(row).join('') : '<p class="note">まだ記録がありません。「わざ」から、できた技をタップしてね。</p>';
- $('famBars').innerHTML = Object.keys(c.lvs).map(Number).sort((a, b) => a - b).map(k => { const x = c.lvs[k], col = LVCOL[Math.min(k, LVCOL.length - 1)]; return `<div class="famrow"><span style="color:${col}">レベル${k}</span><span class="bar"><i style="width:${x.got / x.all * 100}%;background:${col}"></i></span><span>${x.got}/${x.all}</span></div>`; }).join('');
+ $('famBars').innerHTML = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(k => { const x = c.lvs[k] || {got: 0, all: 0}, col = LVCOL[Math.min(k, LVCOL.length - 1)]; return `<div class="famrow"><span style="color:${col}">レベル${k}</span><span class="bar"><i style="width:${x.all ? x.got / x.all * 100 : 0}%;background:${col}"></i></span><span>${x.got}/${x.all}</span></div>`; }).join('');
  const un = unsent(p).length;
  $('remind').hidden = FILEV || un < 10;
  $('remind').textContent = `まだスプレッドシートに送っていない記録が ${un}件あります。スプレッドシートにも「せってい」から送っておくと、あとから見返せるよ。`;
